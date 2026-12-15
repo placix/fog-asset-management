@@ -9,7 +9,11 @@ python scripts/package.py
 python scripts/test.py --fog-web .fog-reference/packages/web --package dist/assetmanagement-0.4.11-fog171-172.tar.gz
 ~~~
 
-Omit `--fog-web` to run the local fixtures alone. For a Chromium-based UI smoke test run `node tests/browser.test.mjs /absolute/path/to/php .fog-reference/packages/web /absolute/path/to/chrome`. This starts a loopback PHP fixture and uses a separate browser profile with synthetic inventory. Screenshots remain in the local fixture workspace. Run `node --test tests/browser-startup.test.mjs` for launcher failure cases. You can set `ASSET_BROWSER_DIAGNOSTICS` to write a JSON failure summary with the startup stage, process status and classified output. The summary contains no raw process logs, fixture data or profile paths. On Windows ensure PHP can load `pdo_sqlite` from its extension directory and set `PHPRC` if needed.
+Omit `--fog-web` to run the local fixtures alone. Run the full browser regression with `node tests/browser.test.mjs /absolute/path/to/php .fog-reference/packages/web /absolute/path/to/chrome`. It starts a loopback PHP fixture and an independent browser profile with synthetic inventory. An optional fourth argument selects `startup`, `assets`, `tags`, `models`, `dropdown` or `responsive` for focused diagnosis. Each invocation starts with fresh fixture state. The default `full` profile is required for release qualification. Run `node --test tests/browser-startup.test.mjs` for launcher failure cases.
+
+The CI workflow pins the Ubuntu release family, Node patch version and a checksum-verified Chrome for Testing archive. Use the same versions when investigating CI failures. Hosted image updates can still affect fonts and system libraries. The workflow logs the browser, runtime and default sans-serif font. Windows needs PHP with `pdo_sqlite` available from its extension directory.
+
+Set `ASSET_BROWSER_DIAGNOSTICS` to write the classified startup summary and synthetic layout or draw evidence on failure. A failed dropdown assertion can also write a local screenshot next to that JSON file. The diagnostics contain no raw process output or browser profile paths.
 
 For native database coverage, run `tests/run.php`, `tests/lifecycle.php` and `tests/configuration-concurrency.php` with `ASSET_TEST_DSN`, `ASSET_TEST_USER` and `ASSET_TEST_PASSWORD` targeting a separate empty `asset_test_*` database for each script. Use an isolated disposable MariaDB instance. The combined concurrency test also runs the reconciliation concurrency fixture.
 

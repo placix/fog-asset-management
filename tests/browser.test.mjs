@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {StartupError, startProcess, waitForFixture, waitForDevTools, stopProcess, processDiagnostics} from './browser-startup.mjs';
+import {readColumnMenu, observeTagDraws} from './browser-observations.mjs';
 import {fileURLToPath} from 'node:url';
 // Optional Node 22+ / Chrome fixture; synthetic loopback service only.
 const project=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -10,6 +11,12 @@ const chrome=process.argv[4];
 if(!php||!process.argv[3]||!chrome)throw Error('Usage: node tests/browser.test.mjs /path/to/php /path/to/pinned/packages/web /path/to/chrome');
 if(![php,chrome].every(file=>path.isAbsolute(file)&&fs.existsSync(file)))throw Error('PHP and Chrome must be existing absolute executable paths');
 const reference=path.resolve(process.argv[3]);
+const profileName=process.argv[5] ?? 'full';
+if(!['full','startup','assets','tags','models','dropdown','responsive'].includes(profileName)) {
+ throw Error('Browser profile must be full, startup, assets, tags, models, dropdown or responsive');
+}
+const diagnostics={profile:profileName};
+let captureFailureEvidence;
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'fog-asset-browser-'));
 fs.writeFileSync(path.join(work,'fixture.marker'),'synthetic browser fixture');
 const phpOptions=process.platform==='win32'?['-d','extension_dir='+path.dirname(php)+'/ext','-d','extension=pdo_sqlite']:[];
@@ -47,22 +54,74 @@ try{
  ({socket:ws}=await waitForDevTools(browser,profile));
  startupMs.chrome=Math.round(performance.now()-started);
  console.log('Browser fixture ready',JSON.stringify(startupMs));
- let id=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);if(m.method==='Log.entryAdded'&&m.params.entry.source==='security')cspErrors.push(m.params.entry.text);};
+ let id=0;
+ const pending=new Map(), browserEvents=new Map();
+ ws.onmessage=event=>{
+   const message=JSON.parse(event.data);
+   browserEvents.get(message.method)?.(message.params);
+   if(pending.has(message.id)){
+     pending.get(message.id)(message);
+     pending.delete(message.id);
+   }
+   if(message.method==='Runtime.exceptionThrown'){
+     const details=message.params.exceptionDetails;
+     const description=(details.exception?.description??details.text).split('\n',1)[0].slice(0,200);
+     const url=new URL(details.url||'about:blank');
+     errors.push({description,source:url.origin===origin?url.pathname:undefined,line:details.lineNumber+1});
+   }
+   if(message.method==='Log.entryAdded'&&message.params.entry.source==='security') cspErrors.push(message.params.entry.text);
+ };
  const send=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(Error('Timeout '+method));},10000);pending.set(key,m=>{clearTimeout(timer);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);});ws.send(JSON.stringify({id:key,method,params}));});
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
  const wait=async(expression,label)=>{for(let i=0;i<100;i++){try{if(await evaluate('!document.querySelector(".toast.showing") && ('+expression+')'))return;}catch{}await delay(100);}throw Error('Wait failed '+label+': '+await evaluate('document.body.innerText.slice(0,1500)'));};
  closeBrowser=()=>ws.send(JSON.stringify({id:++id,method:'Browser.close'}));
  await send('Page.enable');await send('Runtime.enable');await send('Log.enable');
  phase='browser regression';
+ captureFailureEvidence=async()=>{
+   if(diagnostics.menu) {
+     try {
+       await menuDiagnostics(diagnostics.menu.table,diagnostics.menu.stage);
+       diagnostics.menu.pointer=await evaluate('window.columnPointerTrace');
+     }
+     catch { diagnostics.menu.readFailed=true; }
+     try {
+       const png=await send('Page.captureScreenshot',{format:'png'});
+       const filename=process.env.ASSET_BROWSER_DIAGNOSTICS
+         ? path.join(path.dirname(process.env.ASSET_BROWSER_DIAGNOSTICS),'asset-browser-menu.png')
+         : path.join(work,'asset-browser-menu.png');
+       fs.writeFileSync(filename,Buffer.from(png.data,'base64'));
+       diagnostics.menu.screenshot='asset-browser-menu.png';
+     } catch { diagnostics.menu.screenshotFailed=true; }
+   }
+   if(diagnostics.tags) {
+     try { Object.assign(diagnostics.tags,await evaluate('({table:window.readTagTable?.(),trace:window.tagDrawTrace})')); }
+     catch { diagnostics.tags.readFailed=true; }
+   }
+ };
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
- await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list'});
+ const navigation=await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list'});
+ if(navigation.errorText) throw Error('Fixture navigation failed: '+navigation.errorText);
  await wait('window.jQuery && $.fn.dataTable && $.fn.dataTable.isDataTable("#asset-data-table") && $("#asset-data-table").DataTable().page.info().recordsTotal===119','initial table');
 
 
- const visibilityButton=table=>'document.querySelector("#'+table+'_wrapper .buttons-colvis")';
+ const menuDiagnostics=async (table,stage)=>{
+   const selector='#'+table+'_wrapper .buttons-colvis';
+   diagnostics.menu={...diagnostics.menu,stage,layout:await evaluate('('+readColumnMenu.toString()+')('+JSON.stringify(selector)+')')};
+   return diagnostics.menu.layout;
+ };
  const openColumnMenu=async table=>{
-   await evaluate(visibilityButton(table)+'.scrollIntoView({block:"start"});'+visibilityButton(table)+'.click()');
-   await wait('document.querySelector(".dt-button-collection .buttons-columnVisibility > a.dropdown-item") && !jQuery(".dt-button-collection").is(":animated") && Number(getComputedStyle(document.querySelector(".dt-button-collection")).opacity)===1','open styled column collection');
+   const selector='#'+table+'_wrapper .buttons-colvis';
+   diagnostics.menu={table,stage:'trigger'};
+   await evaluate('new Promise(resolve=>{document.querySelector('+JSON.stringify(selector)+').scrollIntoView({block:"center",behavior:"instant"});requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)));})');
+   await evaluate('(()=>{window.columnPointerTrace=[];for(const type of ["pointerdown","click"]) document.addEventListener(type,event=>window.columnPointerTrace.push({type,trusted:event.isTrusted,trigger:Boolean(event.target.closest(".buttons-colvis")),target:event.target.localName,classes:[...event.target.classList],x:event.clientX,y:event.clientY,scroll:scrollY}),{capture:true,once:true});})()');
+   await wait('(()=>{const b=document.querySelector('+JSON.stringify(selector)+');const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})()','column visibility trigger reachable '+table);
+   const {button}=await menuDiagnostics(table,'opening');
+   const {x,y}=button.pointer;
+   await send('Input.dispatchMouseEvent',{type:'mouseMoved',x,y});
+   await send('Input.dispatchMouseEvent',{type:'mousePressed',x,y,button:'left',clickCount:1});
+   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x,y,button:'left',clickCount:1});
+   await wait('window.columnPointerTrace.some(event=>event.type==="click" && event.trusted && event.trigger)','trusted click reaches column visibility trigger '+table);
+   await wait('(()=>{const menu=document.querySelector(".dt-button-collection");return menu && !jQuery(menu).is(":animated") && menu.getAnimations({subtree:true}).every(a=>a.playState!=="running") && getComputedStyle(menu).opacity==="1";})()','visible column collection '+table);
  };
  const keyPress=async(key,code)=>{
    await send('Input.dispatchKeyEvent',{type:'keyDown',key,windowsVirtualKeyCode:code});
@@ -70,14 +129,21 @@ try{
  };
  const assertColumnMenu=async(table,label)=>{
    await openColumnMenu(table);
-   assert(await evaluate('(()=>{const menu=document.querySelector(".dt-button-collection"), rect=menu.getBoundingClientRect();const items=[...menu.querySelectorAll(".buttons-columnVisibility > a")];return items.length>0&&rect.left>=-1&&rect.right<=innerWidth+1&&rect.top>=0&&rect.bottom<=innerHeight+1&&items.every(item=>{const style=getComputedStyle(item), bounds=item.getBoundingClientRect();const hit=document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2);return item.contains(hit)&&item.classList.contains("dropdown-item")&&style.textDecorationLine==="none"&&parseFloat(style.paddingInlineStart)>0;});})()'),'native dropdown items and viewport bounds '+label);
+   const {viewport,menu,items}=await menuDiagnostics(table,'open');
+   const {left,right,top,bottom}=menu.rect;
+   assert(items.length>0,'column visibility menu contains entries '+label);
+   assert(left>=-1&&right<=viewport.width+1&&top>=0&&bottom<=viewport.height+1,'column visibility menu fits the viewport '+label);
+   assert(items.every(item=>item.element.classes.includes('dropdown-item')),'native dropdown item classes '+label);
+   assert(items.every(item=>item.style.textDecorationLine==='none'&&parseFloat(item.style.paddingInlineStart)>0),'native dropdown item decoration and spacing '+label);
+   assert(items.every(item=>item.pointer.reaches),'all column visibility options receive pointer input '+label);
    await keyPress('Escape',27);
    await wait('!document.querySelector(".dt-button-collection")','Escape closes the column collection');
    await openColumnMenu(table);
-   await evaluate('document.querySelector(".dt-button-collection .dropdown-item").focus()');
+   await keyPress('Tab',9);
    assert(await evaluate('(()=>{const item=document.activeElement, style=getComputedStyle(item);return item.matches(".dt-button-collection .dropdown-item:focus")&&(style.backgroundColor!=="rgba(0, 0, 0, 0)"||style.outlineStyle!=="none");})()'),'column visibility item is keyboard-focusable '+label);
    await keyPress('Escape',27);
    await wait('!document.querySelector(".dt-button-collection")','reopened collection closes');
+   delete diagnostics.menu;
  };
  const modelGridReady='window.jQuery && $.fn.dataTable?.isDataTable("#asset-model-table") && $("#asset-model-table").DataTable().ready()';
  const assert=(value,label)=>{if(!value)throw Error(label);console.log('PASS',label);};
@@ -98,6 +164,85 @@ try{
    assert(Math.abs(layout.gap-layout.expected)<1 &&
        layout.pagerRight<=layout.wrapperRight+1,'native footer spacing and visible pager '+label+' '+JSON.stringify(layout));
  };
+ const grid='$(' + JSON.stringify('#asset-data-table') + ').DataTable()';
+ const search=async value=>{await evaluate('var el=document.querySelector("#asset-data-table_wrapper input[type=search]");el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new KeyboardEvent("keyup",{bubbles:true,key:"x"}));');};
+ const assetGridReady='window.jQuery && $.fn.dataTable.isDataTable("#asset-data-table") && '+grid+'.ready() && '+grid+'.data().count()>0';
+ const runTagEditing=async()=>{
+   await wait(assetGridReady,'asset grid before tag edit');
+   await evaluate('$("#asset-search-mode").val("hostname").trigger("change")');
+   await search('fixture-host');
+   await wait('document.querySelector("#asset-table-request")?.value.includes(\'"searchBy":"hostname"\') && '+grid+'.search()==="fixture-host" && !document.querySelector("#asset-preview-page").disabled','hostname draw before tag edit');
+   await evaluate('document.querySelector("a[href*=editHost]").click()');
+   await wait('document.querySelector("#asset-tag-editor input[name=asset]") && '+assetGridReady,'initialized native tag editor');
+   await evaluate('('+observeTagDraws.toString()+')()');
+   const host=await evaluate('Number(document.querySelector("#asset-tag-editor input[name=hostID]").value)');
+   const hostName='fixture-host-'+String(host).padStart(3,'0');
+   const stored=()=>evaluate('fetch("/fixture-state?host='+host+'").then(r=>r.json())');
+   const before=await stored();
+   assert(before.tags.asset!=='009999','tag editing starts with the original fixture inventory');
+   diagnostics.tags={host};
+   await evaluate('document.querySelector("#asset-tag-editor input[name=asset]").value="009999";document.querySelector("#asset-tag-editor input[name=deviceType]").value="MANUAL_BROWSER";document.querySelector("#asset-tag-editor button[type=submit]").click()');
+   await wait('document.body.innerText.includes("Inventory tags updated.") && window.readTagTable?.()?.replaced && window.readTagTable()?.initialized && !document.querySelector("#asset-tag-editor") && !document.querySelector("#asset-preview-page").disabled','native tag response, replacement and completed asset draw');
+   await wait('window.tagDrawTrace.some(event=>event.event==="tag response" && event.status>=200 && event.status<300)','native AJAX tag response completed');
+   const saved=await stored();
+   diagnostics.tags.saved=saved;
+   assert(saved.tagAttempts===before.tagAttempts+1 && saved.tags.asset==='009999' && saved.tags.type==='MANUAL_BROWSER','exactly one native tag POST persisted both values');
+   assert(await evaluate('window.readTagTable().mode==="hostname" && window.readTagTable().filter===""'),'tag reload preserves the existing hostname mode and type filter');
+   await search(hostName);
+   await wait('(()=>{const data=window.readTagTable();return data.request?.search==='+JSON.stringify(hostName)+' && data.request.mode==="hostname" && data.rows.length===1 && data.rows[0].id==='+host+';})()','saved host found in retained hostname mode');
+   await evaluate('$("#asset-search-mode").val("asset").trigger("change")');
+
+   // Pause the old search response until after the newer result has rendered.
+   const staleSearch='000000';
+   let staleResponse, fetchFailure;
+   browserEvents.set('Fetch.requestPaused',event=>{
+     const url=new URL(event.request.url);
+     const wire=JSON.parse(url.searchParams.get('parameters') || '{}');
+     if(wire.search?.value===staleSearch && !staleResponse) {
+       staleResponse=event.requestId;
+     } else {
+       send('Fetch.continueRequest',{requestId:event.requestId}).catch(error=>{fetchFailure=error;});
+     }
+   });
+   await send('Fetch.enable',{patterns:[{urlPattern:origin+'/*table=assets*',requestStage:'Response'}]});
+   try {
+     await search(staleSearch);
+     for(let attempt=0;!staleResponse&&!fetchFailure&&attempt<100;attempt++) await delay(50);
+     if(fetchFailure) throw fetchFailure;
+     assert(staleResponse,'older asset search response is held at the browser protocol');
+     await search('009999');
+     const expected='(()=>{const data=window.readTagTable();return data.mode==="asset" && data.request?.mode==="asset" && data.request.search==="009999" && data.counts.recordsDisplay===1 && data.rows[0]?.id==='+host+' && data.rows[0]?.asset==="009999" && data.rows[0]?.type==="MANUAL_BROWSER";})()';
+     await wait(expected,'tag reload in exact asset-number mode');
+     await send('Fetch.continueRequest',{requestId:staleResponse});
+     staleResponse=null;
+     await wait('window.tagDrawTrace.some(event=>event.event==="response" && event.request.search==="'+staleSearch+'")','older search response delivered after the new draw');
+     assert(await evaluate(expected),'late older draw preserves the latest row and request');
+   } finally {
+     browserEvents.delete('Fetch.requestPaused');
+     await send('Fetch.disable');
+   }
+   delete diagnostics.tags;
+ };
+ const runLayoutMatrix=async()=>{
+ // Match full-page management behavior at intermediate widths and in both themes.
+ for(const theme of ['light','dark'])for(const width of [1920,1440,1024,768,430,344]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+   for(const [view,table,ready] of [
+     ['assets','asset-data-table',grid+'.data().count()>0'],
+     ['mappings','asset-model-table',modelGridReady],
+     ['transfer',null,'document.querySelector("input[type=file]")'],
+   ]){
+     await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view='+view+'&theme='+theme});
+     await wait((table?'window.jQuery && $.fn.dataTable?.isDataTable("#'+table+'") && ':'')+ready+' && document.documentElement.dataset.bsTheme==="'+theme+'"','UI matrix '+view+' '+theme+' '+width);
+     assert(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'no page overflow '+view+' '+theme+' '+width);
+     if(table){
+       await assertFooterSpacing('#'+table,view+' '+theme+' '+width);
+       if(profileName!=='responsive') await assertColumnMenu(table,view+' '+theme+' '+width);
+     }
+   }
+ }
+ };
+ const runAssetTable=async()=>{
  assert(await evaluate('fetch(location.href).then(r=>r.headers.get("Content-Security-Policy")).then(c=>c.includes("script-src \'self\';"))'), 'fixture enforces script CSP without inline or eval exceptions');
  await evaluate('window.fixtureNavigationMarker=true;document.querySelector("#fixture-nav-mappings").click()');
  await wait(modelGridReady,'native AJAX mappings');
@@ -105,8 +250,6 @@ try{
  await evaluate('document.querySelector("#fixture-nav-assets").click()');
  await wait('$.fn.dataTable.isDataTable("#asset-data-table") && $("#asset-data-table").DataTable().page.info().recordsTotal===119','native AJAX assets');
  assert(await evaluate('document.querySelectorAll("#asset-data-table_wrapper").length===1'),'AJAX revisit initializes one native asset grid');
- const grid='$(' + JSON.stringify('#asset-data-table') + ').DataTable()';
- const search=async value=>{await evaluate('var el=document.querySelector("#asset-data-table_wrapper input[type=search]");el.value='+JSON.stringify(value)+';el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new KeyboardEvent("keyup",{bubbles:true,key:"x"}));');};
  await evaluate('var el=document.querySelector("#asset-data-table_wrapper select");el.value="10";el.dispatchEvent(new Event("change",{bubbles:true}));');
  await wait(grid+'.page.info().length===10 && '+grid+'.data().count()===10','native length selector');
  await evaluate('document.querySelector("#asset-data-table_wrapper .next").click()');
@@ -138,14 +281,9 @@ try{
  await wait('document.querySelector("input[name=previewToken]")','preview POST');
  const names=await evaluate('[...document.querySelectorAll("form input[name=previewToken]")][0].form.innerText');
  assert(expected.every(id=>names.includes('fixture-host-'+String(id).padStart(3,'0'))),'preview POST contains the displayed page only');
- await wait('$.fn.dataTable.isDataTable("#asset-data-table") && '+grid+'.data().count()>0','grid after POST');
- await evaluate('document.querySelector("a[href*=editHost]").click()');
- await wait('document.querySelector("input[name=asset]")','tag editor');
- await evaluate('document.querySelector("input[name=asset]").value="009999";document.querySelector("input[name=deviceType]").value="MANUAL_BROWSER";document.querySelector("input[name=asset]").form.querySelector("button[type=submit]").click()');
- await wait('document.body.innerText.includes("Inventory tags updated.")','native tag POST');
- await wait('$.fn.dataTable.isDataTable("#asset-data-table") && '+grid+'.data().count()>0','grid after tag save');
- await search('009999');await wait(grid+'.page.info().recordsDisplay===1','tag reload');
- assert(await evaluate(grid+'.data()[0].assetNumber==="009999"'),'browser save commits native tags and reload/search reads them');
+ await wait(assetGridReady,'grid after POST');
+ };
+ const runModelTable=async()=>{
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
  await wait(modelGridReady,'model grid');
  await evaluate('document.querySelector("#asset-model-table input[type=checkbox]").click()');
@@ -159,6 +297,12 @@ try{
  await wait('document.body.innerText.includes("associations saved")','mapping POST');
  assert(await evaluate('document.body.innerText.includes("Browser alias")'),'cross-page model assignment persists through real form POST');
  assert(await evaluate('window.assetEditorMarker==="same-document"'),'native processForm saves without complete page navigation');
+ };
+ if(profileName==='assets'||profileName==='full') await runAssetTable();
+ if(profileName==='tags'||profileName==='full') await runTagEditing();
+ if(profileName==='models'||profileName==='full') await runModelTable();
+ if(profileName==='dropdown'||profileName==='responsive') await runLayoutMatrix();
+ if(profileName==='full'){
  const state=()=>evaluate('fetch("/fixture-state").then(r=>r.json())');
  const control=mode=>evaluate('fetch("/fixture-control?mode='+mode+'").then(r=>r.json())');
  const edit=async(code='BROWSER')=>{
@@ -390,23 +534,7 @@ try{
    fs.writeFileSync(path.join(screenshots,view+'-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  }
 
- // Match full-page management behavior at intermediate widths and in both themes.
- for(const theme of ['light','dark'])for(const width of [1920,1440,1024,768,430,344]){
-   await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
-   for(const [view,table,ready] of [
-     ['assets','asset-data-table',grid+'.data().count()>0'],
-     ['mappings','asset-model-table',modelGridReady],
-     ['transfer',null,'document.querySelector("input[type=file]")'],
-   ]){
-     await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view='+view+'&theme='+theme});
-     await wait((table?'window.jQuery && $.fn.dataTable?.isDataTable("#'+table+'") && ':'')+ready+' && document.documentElement.dataset.bsTheme==="'+theme+'"','UI matrix '+view+' '+theme+' '+width);
-     assert(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'no page overflow '+view+' '+theme+' '+width);
-     if(table){
-       await assertFooterSpacing('#'+table,view+' '+theme+' '+width);
-       await assertColumnMenu(table,view+' '+theme+' '+width);
-     }
-   }
- }
+ await runLayoutMatrix();
  // New modes use the same editor, native submit feedback and signed contextual review.
  await control('wildcards');await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
  await wait(modelGridReady + ' && document.querySelector("#asset-type-form")','wildcard editor');
@@ -439,10 +567,12 @@ try{
  await control('denied');await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
  await wait(modelGridReady,'view-only grid');
  assert(await evaluate('!document.querySelector("#asset-type-form") && !document.querySelector("[data-asset-add]") && $("#asset-model-table").DataTable().columns().count()===7'),'view-only users retain the native model table without edit controls');
+ }
  assert(errors.length===0,'no browser JavaScript exceptions');
  assert(cspErrors.length===0,'no CSP violations during direct loads, native AJAX navigation and form workflows');
 }catch(error){
  failure=error;
+ await captureFailureEvidence?.();
 }finally{
  const exitedBeforeCleanup={chrome:browser?.exit??null,php:server?.exit??null};
  const stopped=await cleanup();
@@ -454,14 +584,16 @@ try{
    for(const directory of [work,project,reference,path.dirname(chrome),path.dirname(php)]) {
      message=message.replaceAll(directory.split(path.sep).join('/'),'[local path]');
    }
-   const diagnostics={phase,startupMs,exitedBeforeCleanup,cleanupSucceeded:stopped,
+   const evidence={...diagnostics,phase,startupMs,exitedBeforeCleanup,cleanupSucceeded:stopped,
      startupFailure:failure instanceof StartupError ? failure.reason : null,
      chrome:processDiagnostics(browser),php:processDiagnostics(server),
-     browserExceptions:errors.length,cspErrors:cspErrors.length};
+     browserExceptions:errors.length,
+     exceptions:errors.slice(0,5).map(error=>({...error,description:error.description
+       .replace(/(?:https?:\/\/[^\s)]+|file:\/\/[^\s)]+)/g,'[url]')})),cspErrors:cspErrors.length};
    console.error(phase+': '+message.slice(0,1600));
-   console.error(JSON.stringify(diagnostics));
+   console.error(JSON.stringify(evidence));
    if(process.env.ASSET_BROWSER_DIAGNOSTICS){
-     fs.writeFileSync(process.env.ASSET_BROWSER_DIAGNOSTICS,JSON.stringify(diagnostics,null,2));
+     fs.writeFileSync(process.env.ASSET_BROWSER_DIAGNOSTICS,JSON.stringify(evidence,null,2));
    }
    process.exitCode=1;
  }

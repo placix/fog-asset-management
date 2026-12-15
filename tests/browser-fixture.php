@@ -100,11 +100,21 @@ namespace {
     }
     if ($path === '/fixture-state') {
         header('Content-Type: application/json');
+        $tags = null;
+        if (isset($_GET['host'])) {
+            $query = $db->prepare('SELECT iOtherTag AS asset, iOtherTag1 AS type FROM inventory WHERE iHostID = ?');
+            $query->execute([(int) $_GET['host']]);
+            $tags = $query->fetch(\PDO::FETCH_ASSOC);
+        }
         echo json_encode(['revision'=>$db->query('SELECT asRevision FROM assetState WHERE asID=1')->fetchColumn(),
-            'audit'=>$db->query('SELECT COUNT(*) FROM assetAudit')->fetchColumn(), 'attempts'=>$_SESSION['fixtureAttempts'] ?? 0]); exit;
+            'audit'=>$db->query('SELECT COUNT(*) FROM assetAudit')->fetchColumn(), 'attempts'=>$_SESSION['fixtureAttempts'] ?? 0,
+            'tagAttempts'=>$_SESSION['fixtureTagAttempts'] ?? 0, 'tags'=>$tags]); exit;
     }
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'saveModels') {
         $_SESSION['fixtureAttempts'] = ($_SESSION['fixtureAttempts'] ?? 0) + 1;
+    }
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'tags') {
+        $_SESSION['fixtureTagAttempts'] = ($_SESSION['fixtureTagAttempts'] ?? 0) + 1;
     }
     \FOG\Base\FOGPage::$DB = new class($db) {
         private $db; public function __construct($db) { $this->db=$db; } public function link() { return $this->db; }
