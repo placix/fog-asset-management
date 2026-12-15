@@ -1,30 +1,44 @@
 # Validation
 
-Validation date **15 December 2026**. Plugin 0.4.9 targets FOG and FOS 1.7.1. The source reference was the untouched official FOG commit `c7eb48301daaa9f69d4614d06c643a12f0590fd2`. Native source tests use a fixture harness and load production FOG declarations, router code, hooks or front-end assets as applicable. They do not start a FOG server or run custom companion plugins.
+**15 December 2026.** The release target is official FOG **1.7.1** with FOS **1.7.1**. The official installer ran from commit `c7eb48301daaa9f69d4614d06c643a12f0590fd2` in an isolated Debian 12 QEMU server with Apache, PHP-FPM 8.2, MariaDB 10.11.19 and native schema 554. A separate BIOS PXE client booted official iPXE and FOS over a private VM link. HTTP was the only exposed web service. The client had no writable disks, and no deployment, capture, multicast or firmware task ran.
 
-| Check | Result and scope |
+## Installed-server checks
+
+| Check | Result |
 | --- | --- |
-| Source integrity | All 19 runtime files and the original license are byte-identical to the existing release baseline. |
-| Packaging | The allowlisted archive passed the original validator, byte comparison and Phar verification. Two local builds produced identical SHA-256 digests. Native FOG accepted staged first upload and replacement in an isolated external plugin directory. |
-| Schema and lifecycle | SQLite and fresh MariaDB 10.11.19 fixtures exercised schema initialization and data preservation, lifecycle, reconciliation and concurrent changes. The test manager uninstall leaves data intact. |
-| Model catalog and resolution | Verified type and alias configuration, all four rule modes, exact precedence, ambiguity and unknown handling, wildcard preview, persisted associations and the optional Lenovo JSON round trip. |
-| Host integration | Verified native field maps and links, scoped queries, protected existing values, leading zeros, reconciliation and stale-write handling. |
-| API and dispatch | Verified native route declaration, configured-code response, installed plugin declarations, native table dispatcher and scoped fixture requests. |
-| PXE | Verified feature toggle and native menu generation including known-model selection, unknown-model fallback, manual choose and unchanged task/multicast batches in fixtures. |
-| Web UI and transfer | Chromium fixtures exercised the actual plugin screens, native JavaScript contracts, content policy, role controls, tag editing, import/export, wildcard review and mobile table layout. |
-| Core compatibility | Native discovery, namespaces, scripts and permissions passed against official 1.7.1 source without companion plugins. Core emitted dynamic property deprecation notices under PHP 8.3 during some fixture cases. |
-| GitHub Actions | Workflow prepared for PHP 8.2 and 8.4. Local fixtures ran with PHP 8.3.36 on Windows. The separate MariaDB tests ran with PHP 8.2.36 on Debian. The hosted workflow has not run. |
+| Native package installation | The native management session accepted the 0.4.9 archive, showed its SHA-256, staged it and committed it. Initial activation created the plugin schema and recorded nine steps. The catalog started empty. |
+| Discovery and namespace | The official autoloader loaded the page, manager and hooks. The installed web tier served the external plugin JavaScript. No organization-specific companion plugin was installed or activated. |
+| FOS hardware inventory | The official Quick Registration and Inventory path stored synthetic SMBIOS values `LENOVO` and `20N5S4430H` in native Inventory. |
+| Automatic model resolution | The native FOGPluginRunner resolved the real FOS row to `T590`. The match used the Lenovo manufacturer alias and `20N5*`. The raw SMBIOS values were preserved. |
+| Native Host and Other Tags | The host detail route was reachable. Editing its asset number via the plugin persisted `ASSET-00001` to Other Tag 1 and preserved `T590` in Other Tag 2. |
+| iPXE filter | The final package's native Deploy Image listing displayed only the enabled matching test image. It omitted a different model and a disabled image, and required manual selection. No image was selected. |
+| Import and export | The administrator imported the optional Lenovo JSON through native preview and confirmation. Export returned both type codes and all four rules. |
+| API | A native Bearer token returned configured codes. The same read without authentication returned HTTP 401. |
+| Upgrade and data integrity | The final archive replaced the installed 0.4.9 through native upload and upgrade. The export, native host and Inventory tags, rules and audit counts were preserved. |
+| Deactivation and uninstall | Native actions reset activation, installed state and the schema counter. Catalog, audit and Inventory remained present. The task table stayed empty. |
+| Official components | The installed Core PHP/JS files and the FOS kernel/init hashes matched the pre-plugin baseline at the end of the run. |
+
+The initial guest disk filled during stock schema initialization. Expanding it and using a fresh disposable database allowed the official installation to complete. The initial storage script import also required the cloud guest to permit the FOG storage service to use its own local SFTP endpoint. The restriction remained specific to the service account and private lab address. The native **Import from the master node** action imported the stock scripts before successful FOS inventory. No FOG or FOS source modifications were applied.
+
+## Automated checks
+
+| Check | Scope |
+| --- | --- |
+| PHP and JavaScript suite | 1,060 passing checks on the final package, including model resolution, role and CSRF fixtures, the administrative UI, transfer, API, core discovery, package reader and native package staging. Some upstream Core PHP 8.3 fixtures emitted dynamic-property deprecation notices. |
+| Matching and fallback | Fixtures cover exact, prefix, suffix and contains syntax, normalization, manufacturer boundaries, exact priority, cross-code ties, unknown models and conflict previews. Live inventory acceptance used a Lenovo prefix. Native iPXE fixtures verify that filtered and fallback lists preserve the authorized native choices. |
+| MariaDB | Separate fresh databases passed persistence, lifecycle, reconciliation and concurrent import tests. SQLite fixtures also passed. |
+| Browser | Chromium-based loopback fixture exercised real plugin pages, native FOG JavaScript, responsive views, policies and form flows. |
+| Build and workflows | Two local builds produced identical bytes. Both workflows passed actionlint. GitHub-hosted CI has not yet run. |
+| FOG 1.6.1 | Ran the official 1.6.1 native manifest compatibility check. It refused this version because 1.7.1 is required. No operational compatibility is claimed. |
 
 ## Screenshots
 
-These show the actual plugin UI using stock FOG JavaScript and synthetic fixture inventory. The surrounding navigation is provided by the loopback test page.
+The committed screenshots were captured from the unchanged UI using native FOG JavaScript and synthetic fixture inventory:
 
-- [Asset table and Host Management links](screenshots/assets.png)
+- [Assets and Host Management links](screenshots/assets.png)
 - [Device types, hardware models and identification rules](screenshots/models.png)
 - [Wildcard preview and model resolution](screenshots/resolution.png)
 - [Import and export](screenshots/import-export.png)
 - [PXE image filtering setting](screenshots/pxe-settings.png)
 
-## Installed-server acceptance still required
-
-On an isolated official FOG/FOS 1.7.1 installation, exercise native plugin activation, deactivation and database initialization through the installed UI and verify that the assets resolve through the web server. Exercise a guarded upload and direct upgrade with persistent data, followed by deactivation and uninstall. Verify actual login and permissions, cross-site access, the API with a scoped token, settings, and plugin runner scheduling. Compare the official FOG files and FOS artifacts before and after the installation. Exercise iPXE with synthetic hosts and confirm that menu choices still reach the existing native authorization boundary. Full system qualification requires an isolated stock server and boot client. No deployment, image write, firmware action or real-site test was performed.
+The installed-lab acceptance covers one BIOS client and an administrator. UEFI and physical hardware, installed delegated multi-site accounts, and operating deployments remain outside the observed matrix. Native authorization tests and synthetic restricted image branches cover the relevant permission boundaries at fixture level.

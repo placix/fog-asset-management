@@ -12,3 +12,5 @@ This standalone baseline retains plugin version **0.4.9** and targets **FOG and 
 [Install and operate](docs/INSTALLATION.md) · [Matching, architecture and API](docs/ARCHITECTURE.md) · [Database schema](docs/SCHEMA.md) · [Develop and release](CONTRIBUTING.md) · [FOG Issue #2651](docs/ISSUE-2651.md)
 
 The [Lenovo example](examples/README.md) is optional. Release clearance and source provenance are recorded in the [release review](docs/RELEASE-REVIEW.md) and [confidentiality review](docs/PRIVACY.md).
+
+[Release notes](docs/RELEASE-NOTES-0.4.9.md) · [License review](docs/LICENSE-REVIEW.md) · [Release readiness](docs/RELEASE-READINESS.md)

@@ -35,10 +35,8 @@ class DeviceTypeImages extends \FOG\Base\Hook
                 }
             }
             $known = self::$DB->link()->query('SELECT atCode FROM assetType')->fetchAll(\PDO::FETCH_COLUMN);
-            $images = [];
-            foreach ((array)Route::getList('image', ['isEnabled' => 1]) as $image) {
-                $images[] = ['id' => $image->id, 'name' => (string)$image->name, 'enabled' => $image->isEnabled];
-            }
+            // Core already scoped these image branches to the signed-in PXE operator.
+            $images = PxeImageMenu::nativeImages($args['ipxe']);
             $selection = PxeImageMenu::select($images, $registered, $type, $known);
             $args['ipxe'] = PxeImageMenu::render($args['ipxe'], $selection);
         } catch (\Throwable $error) {

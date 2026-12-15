@@ -75,15 +75,24 @@ final class PxeImageMenu
         return $result;
     }
 
-    /** Emergency fallback uses the already generated enabled list, never raw executable captions/paths. */
-    public static function fallback(array $send): array
+    /** Use the available image branches emitted by FOG after its own visibility checks. */
+    public static function nativeImages(array $send): array
     {
         $images = [];
-        foreach ($send['ImageListing'] as $line) {
-            if (is_string($line) && preg_match('/^item \S+ (.*) \(([0-9]+)\)$/sD', $line, $match)) {
-                $images[] = ['id' => $match[2], 'name' => $match[1], 'enabled' => 1];
+        $prefix = 'pathofimage';
+        foreach ($send as $key => $lines) {
+            if (strpos((string)$key, $prefix) === 0 && is_array($lines)
+                && is_string($lines[1] ?? null) && preg_match('/^set imageID ([1-9][0-9]*)$/D', $lines[1], $match)) {
+                $images[] = ['id' => $match[1], 'name' => substr($key, strlen($prefix)), 'enabled' => 1];
             }
         }
+        return $images;
+    }
+
+    /** Emergency fallback reuses the native choices with inert captions and manual selection. */
+    public static function fallback(array $send): array
+    {
+        $images = self::nativeImages($send);
         return self::render($send, ['images' => $images,
             'message' => 'Device type filter unavailable - showing all enabled images.']);
     }

@@ -125,6 +125,18 @@ verify($host->assigned->get('id') === 4 && $db->pdo->inventory[0]['iOtherTag'] =
     && $db->pdo->inventory[0]['iOtherTag1'] === ' Q11 ', 'filter preserves persistent assignment and both native tags');
 verify((bool)preg_match('/WHERE\s+`iHostID`\s*=\s*\x2771\x27/', implode("\n", $db->pdo->log)),
     'native Inventory query is bound to resolved FOG Host ID 71');
+$nativeSubset = $before;
+unset($nativeSubset['pathofimage' . $names[1]]);
+$nativeSubset['ImageListing'] = array_values(array_filter($nativeSubset['ImageListing'], static function ($line) {
+    return strpos($line, 'item path2 ') !== 0;
+}));
+$scoped = $nativeSubset;
+$hook->images(['ipxe' => &$scoped, 'Host' => $host]);
+verify(isset($scoped['assetimage1'], $scoped['assetimage3']) && !isset($scoped['assetimage2']),
+    'filtered menu is limited to the authorized image branches supplied by native FOG');
+$scopedFallback = PxeImageMenu::fallback($nativeSubset);
+verify(!isset($scopedFallback['assetimage2']) && isset($scopedFallback['assetimage4']),
+    'fallback retains only the original authorized image choices');
 foreach ([[false, true], [true, false]] as $flags) {
     [$actual, $original] = $run($flags[0], $flags[1]);
     verify($actual === $original, 'disabled feature or disabled FOG_IMAGE_LIST_MENU preserves native output byte for byte');

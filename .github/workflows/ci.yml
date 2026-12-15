@@ -3,6 +3,7 @@ name: Test and package
 on:
   push:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -46,3 +47,4 @@ jobs:
         with:
           name: fog-asset-management-package
           path: dist/
+          if-no-files-found: error
