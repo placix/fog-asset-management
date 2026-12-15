@@ -3,12 +3,17 @@
     function initialize() {
     if (!$.fn.registerTable) { return; }
     var assets = $('#asset-data-table');
-    var buttons = [
-        {extend: 'colvis', columns: ':not(.noVis)', text: 'Column Visibility'},
-        {text: 'Refresh', action: function (e, dt) {
-            if (dt.ajax.url()) { dt.ajax.reload(null, false); } else { dt.draw(false); }
-        }}
-    ];
+    var buttons = {
+        // Buttons 3.0.2 renders Bootstrap collection links without the item class.
+        // Set the liner class on this instance so rebuilt menus keep native styling.
+        dom: {collection: {button: {liner: {className: 'dropdown-item'}}}},
+        buttons: [
+            {extend: 'colvis', columns: ':not(.noVis)', text: 'Column Visibility'},
+            {text: 'Refresh', action: function (e, dt) {
+                if (dt.ajax.url()) { dt.ajax.reload(null, false); } else { dt.draw(false); }
+            }}
+        ]
+    };
     if (assets.length && !$.fn.dataTable.isDataTable(assets[0])) {
         var initial = JSON.parse(assets.attr('data-request'));
         var columns = [];

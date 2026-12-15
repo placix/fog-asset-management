@@ -4,6 +4,7 @@
 
 - Restore native spacing above the entry count and paging controls in Asset Management tables.
 - Keep the detected-model toolbar and footer visible while its columns scroll horizontally on narrow screens.
+- Format column visibility menu items with the native Bootstrap dropdown class.
 
 ## 0.4.10
 

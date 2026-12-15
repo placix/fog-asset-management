@@ -58,6 +58,27 @@ try{
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list'});
  await wait('window.jQuery && $.fn.dataTable && $.fn.dataTable.isDataTable("#asset-data-table") && $("#asset-data-table").DataTable().page.info().recordsTotal===119','initial table');
 
+
+ const visibilityButton=table=>'document.querySelector("#'+table+'_wrapper .buttons-colvis")';
+ const openColumnMenu=async table=>{
+   await evaluate(visibilityButton(table)+'.scrollIntoView({block:"start"});'+visibilityButton(table)+'.click()');
+   await wait('document.querySelector(".dt-button-collection .buttons-columnVisibility > a.dropdown-item") && !jQuery(".dt-button-collection").is(":animated") && Number(getComputedStyle(document.querySelector(".dt-button-collection")).opacity)===1','open styled column collection');
+ };
+ const keyPress=async(key,code)=>{
+   await send('Input.dispatchKeyEvent',{type:'keyDown',key,windowsVirtualKeyCode:code});
+   await send('Input.dispatchKeyEvent',{type:'keyUp',key,windowsVirtualKeyCode:code});
+ };
+ const assertColumnMenu=async(table,label)=>{
+   await openColumnMenu(table);
+   assert(await evaluate('(()=>{const menu=document.querySelector(".dt-button-collection"), rect=menu.getBoundingClientRect();const items=[...menu.querySelectorAll(".buttons-columnVisibility > a")];return items.length>0&&rect.left>=-1&&rect.right<=innerWidth+1&&rect.top>=0&&rect.bottom<=innerHeight+1&&items.every(item=>{const style=getComputedStyle(item), bounds=item.getBoundingClientRect();const hit=document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2);return item.contains(hit)&&item.classList.contains("dropdown-item")&&style.textDecorationLine==="none"&&parseFloat(style.paddingInlineStart)>0;});})()'),'native dropdown items and viewport bounds '+label);
+   await keyPress('Escape',27);
+   await wait('!document.querySelector(".dt-button-collection")','Escape closes the column collection');
+   await openColumnMenu(table);
+   await evaluate('document.querySelector(".dt-button-collection .dropdown-item").focus()');
+   assert(await evaluate('(()=>{const item=document.activeElement, style=getComputedStyle(item);return item.matches(".dt-button-collection .dropdown-item:focus")&&(style.backgroundColor!=="rgba(0, 0, 0, 0)"||style.outlineStyle!=="none");})()'),'column visibility item is keyboard-focusable '+label);
+   await keyPress('Escape',27);
+   await wait('!document.querySelector(".dt-button-collection")','reopened collection closes');
+ };
  const modelGridReady='window.jQuery && $.fn.dataTable?.isDataTable("#asset-model-table") && $("#asset-model-table").DataTable().ready()';
  const assert=(value,label)=>{if(!value)throw Error(label);console.log('PASS',label);};
  const assertFooterSpacing=async(selector,label)=>{
@@ -98,7 +119,9 @@ try{
  assert(true,'native header sorting requests the complete server inventory');
  await evaluate('document.querySelector("#asset-data-table_wrapper .buttons-colvis").click()');
  await wait('document.querySelector(".buttons-columnVisibility")','column visibility menu');
+ assert(await evaluate('document.querySelector(".buttons-columnVisibility.dt-button-active-a > a.dropdown-item")'),'visible column has the native active marker');
  await evaluate('[...document.querySelectorAll(".buttons-columnVisibility")].find(b=>b.textContent.includes("Serial Number")).click()');
+ assert(await evaluate('[...document.querySelectorAll(".buttons-columnVisibility")].some(item=>item.textContent.includes("Serial Number")&&!item.classList.contains("dt-button-active-a"))'),'hidden column loses its active marker');
  await delay(300);
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list'});
  await wait('window.jQuery && $.fn.dataTable.isDataTable("#asset-data-table") && '+grid+'.data().count()>0 && !'+grid+'.column(6).visible() && '+grid+'.page.len()===10','native preference reload');
@@ -232,6 +255,7 @@ try{
  await evaluate('document.querySelector("#asset-import-table").closest("details").open=true');
  await wait('jQuery.fn.dataTable.isDataTable("#asset-import-table") && jQuery("#asset-import-table").DataTable().ready()','import preview grid');
  await assertFooterSpacing('#asset-import-table','import preview');
+ await assertColumnMenu('asset-import-table','import preview');
  await evaluate('var c=document.querySelector("input[name=confirmConfiguration]");c.click();c.form.querySelector("button[type=submit]").click()');
  await wait('document.body.innerText.includes("Configuration imported atomically")','import commit POST');
  assert(await evaluate('fetch("?node=fogassetmanagement&sub=list&download=configuration").then(r=>r.json()).then(c=>c.types.some(t=>t.code==="BROWSER_IMPORT"))'),'real multipart preview and confirmed JSON merge persist');
@@ -364,6 +388,24 @@ try{
    if(view!=='transfer') await assertFooterSpacing(view==='assets'?'#asset-data-table':'#asset-model-table',view+' '+width);
    if(view==='assets') assert(await evaluate('[...document.querySelectorAll("#asset-data-table td .badge")].every(b=>{const cell=b.closest("td").getBoundingClientRect(),badge=b.getBoundingClientRect();return cell.width===0||badge.right<=cell.right+1;})'),'mapping status stays inside its native table cell '+width);
    fs.writeFileSync(path.join(screenshots,view+'-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ }
+
+ // Match full-page management behavior at intermediate widths and in both themes.
+ for(const theme of ['light','dark'])for(const width of [1920,1440,1024,768,430,344]){
+   await send('Emulation.setDeviceMetricsOverride',{width,height:1000,deviceScaleFactor:1,mobile:false});
+   for(const [view,table,ready] of [
+     ['assets','asset-data-table',grid+'.data().count()>0'],
+     ['mappings','asset-model-table',modelGridReady],
+     ['transfer',null,'document.querySelector("input[type=file]")'],
+   ]){
+     await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view='+view+'&theme='+theme});
+     await wait((table?'window.jQuery && $.fn.dataTable?.isDataTable("#'+table+'") && ':'')+ready+' && document.documentElement.dataset.bsTheme==="'+theme+'"','UI matrix '+view+' '+theme+' '+width);
+     assert(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'no page overflow '+view+' '+theme+' '+width);
+     if(table){
+       await assertFooterSpacing('#'+table,view+' '+theme+' '+width);
+       await assertColumnMenu(table,view+' '+theme+' '+width);
+     }
+   }
  }
  // New modes use the same editor, native submit feedback and signed contextual review.
  await control('wildcards');await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
