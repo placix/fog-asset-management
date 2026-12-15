@@ -1,34 +1,59 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import net from 'node:net';
-import {spawn} from 'node:child_process';
+import {StartupError, startProcess, waitForFixture, waitForDevTools, stopProcess, processDiagnostics} from './browser-startup.mjs';
 import {fileURLToPath} from 'node:url';
 // Optional Node 22+ / Chrome fixture; synthetic loopback service only.
 const project=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const php=process.argv[2];
 const chrome=process.argv[4];
 if(!php||!process.argv[3]||!chrome)throw Error('Usage: node tests/browser.test.mjs /path/to/php /path/to/pinned/packages/web /path/to/chrome');
-if(!fs.existsSync(php)||!fs.existsSync(chrome))throw Error('PHP and Chrome must be existing absolute executable paths');
+if(![php,chrome].every(file=>path.isAbsolute(file)&&fs.existsSync(file)))throw Error('PHP and Chrome must be existing absolute executable paths');
 const reference=path.resolve(process.argv[3]);
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'fog-asset-browser-'));
 fs.writeFileSync(path.join(work,'fixture.marker'),'synthetic browser fixture');
-const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));
-const origin='http://127.0.0.1:'+port;
 const phpOptions=process.platform==='win32'?['-d','extension_dir='+path.dirname(php)+'/ext','-d','extension=pdo_sqlite']:[];
-const server=spawn(php,[...phpOptions,'-S','127.0.0.1:'+port,path.join(project,'tests/browser-fixture.php')],{env:{...process.env,ASSET_BROWSER_WORK:work,ASSET_BROWSER_REFERENCE:reference},windowsHide:true,stdio:['ignore','ignore','pipe']});
-let serverLog='';server.stderr.on('data',d=>serverLog+=d);
-const profile=path.join(work,'chrome');fs.mkdirSync(profile);
-const child=spawn(chrome,['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
-const delay=ms=>new Promise(r=>setTimeout(r,ms));let ws;const errors=[];const cspErrors=[];
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+let server, browser, ws, closeBrowser, failure;
+let phase='PHP fixture startup';
+const startupMs={};
+const errors=[], cspErrors=[];
+let cleanupPromise;
+const cleanup=()=>cleanupPromise??=(async()=>{
+ const graceful=ws?.readyState===WebSocket.OPEN && closeBrowser;
+ if(graceful) {
+   try{closeBrowser();}catch{} // The process-tree fallback also handles a closed session.
+ }
+ const results=await Promise.allSettled([stopProcess(browser,graceful?1500:0),stopProcess(server)]);
+ ws?.close();
+ return results.every(result=>result.status==='fulfilled');
+})();
+const onSignal=signal=>{
+ cleanup().then(()=>process.exit(signal==='SIGINT'?130:143));
+};
+process.once('SIGINT',onSignal);
+process.once('SIGTERM',onSignal);
 try{
- let active=path.join(profile,'DevToolsActivePort');for(let i=0;i<100&&!fs.existsSync(active);i++)await delay(100);
- const debugPort=fs.readFileSync(active,'utf8').split('\n')[0].trim();const pages=await(await fetch('http://127.0.0.1:'+debugPort+'/json')).json();ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
+ let started=performance.now();
+ server=startProcess(php,[...phpOptions,'-S','127.0.0.1:0',path.join(project,'tests/browser-fixture.php')],
+   {env:{...process.env,ASSET_BROWSER_WORK:work,ASSET_BROWSER_REFERENCE:reference}});
+ const {origin}=await waitForFixture(server);
+ startupMs.php=Math.round(performance.now()-started);
+ phase='Chrome startup';
+ started=performance.now();
+ const profile=fs.mkdtempSync(path.join(work,'chrome-'));
+ browser=startProcess(chrome,['--headless=new','--disable-gpu','--no-first-run','--disable-background-networking',
+   '--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank']);
+ ({socket:ws}=await waitForDevTools(browser,profile));
+ startupMs.chrome=Math.round(performance.now()-started);
+ console.log('Browser fixture ready',JSON.stringify(startupMs));
  let id=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){pending.get(m.id)(m);pending.delete(m.id);}if(m.method==='Runtime.exceptionThrown')errors.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);if(m.method==='Log.entryAdded'&&m.params.entry.source==='security')cspErrors.push(m.params.entry.text);};
  const send=(method,params={})=>new Promise((resolve,reject)=>{const key=++id;const timer=setTimeout(()=>{pending.delete(key);reject(Error('Timeout '+method));},10000);pending.set(key,m=>{clearTimeout(timer);m.error?reject(Error(JSON.stringify(m.error))):resolve(m.result);});ws.send(JSON.stringify({id:key,method,params}));});
  const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;};
  const wait=async(expression,label)=>{for(let i=0;i<100;i++){try{if(await evaluate('!document.querySelector(".toast.showing") && ('+expression+')'))return;}catch{}await delay(100);}throw Error('Wait failed '+label+': '+await evaluate('document.body.innerText.slice(0,1500)'));};
+ closeBrowser=()=>ws.send(JSON.stringify({id:++id,method:'Browser.close'}));
  await send('Page.enable');await send('Runtime.enable');await send('Log.enable');
+ phase='browser regression';
  await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list'});
  await wait('window.jQuery && $.fn.dataTable && $.fn.dataTable.isDataTable("#asset-data-table") && $("#asset-data-table").DataTable().page.info().recordsTotal===119','initial table');
@@ -374,5 +399,28 @@ try{
  assert(await evaluate('!document.querySelector("#asset-type-form") && !document.querySelector("[data-asset-add]") && $("#asset-model-table").DataTable().columns().count()===7'),'view-only users retain the native model table without edit controls');
  assert(errors.length===0,'no browser JavaScript exceptions');
  assert(cspErrors.length===0,'no CSP violations during direct loads, native AJAX navigation and form workflows');
- await send('Browser.close');
-}catch(e){console.error(e);console.error('Browser errors',errors);console.error(serverLog.slice(-4000));process.exitCode=1;}finally{ws?.close();child.kill();server.kill();console.log('Fixture artifacts',work);}
+}catch(error){
+ failure=error;
+}finally{
+ const exitedBeforeCleanup={chrome:browser?.exit??null,php:server?.exit??null};
+ const stopped=await cleanup();
+ process.off('SIGINT',onSignal);
+ process.off('SIGTERM',onSignal);
+ if(!stopped) failure??=Error('Fixture process cleanup failed');
+ if(failure){
+   let message=String(failure.message).split(path.sep).join('/');
+   for(const directory of [work,project,reference,path.dirname(chrome),path.dirname(php)]) {
+     message=message.replaceAll(directory.split(path.sep).join('/'),'[local path]');
+   }
+   const diagnostics={phase,startupMs,exitedBeforeCleanup,cleanupSucceeded:stopped,
+     startupFailure:failure instanceof StartupError ? failure.reason : null,
+     chrome:processDiagnostics(browser),php:processDiagnostics(server),
+     browserExceptions:errors.length,cspErrors:cspErrors.length};
+   console.error(phase+': '+message.slice(0,1600));
+   console.error(JSON.stringify(diagnostics));
+   if(process.env.ASSET_BROWSER_DIAGNOSTICS){
+     fs.writeFileSync(process.env.ASSET_BROWSER_DIAGNOSTICS,JSON.stringify(diagnostics,null,2));
+   }
+   process.exitCode=1;
+ }
+}
