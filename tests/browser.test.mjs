@@ -33,10 +33,11 @@ try{
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list'});
  await wait('window.jQuery && $.fn.dataTable && $.fn.dataTable.isDataTable("#asset-data-table") && $("#asset-data-table").DataTable().page.info().recordsTotal===119','initial table');
 
+ const modelGridReady='window.jQuery && $.fn.dataTable?.isDataTable("#asset-model-table") && $("#asset-model-table").DataTable().ready()';
  const assert=(value,label)=>{if(!value)throw Error(label);console.log('PASS',label);};
  assert(await evaluate('fetch(location.href).then(r=>r.headers.get("Content-Security-Policy")).then(c=>c.includes("script-src \'self\';"))'), 'fixture enforces script CSP without inline or eval exceptions');
  await evaluate('window.fixtureNavigationMarker=true;document.querySelector("#fixture-nav-mappings").click()');
- await wait('$.fn.dataTable.isDataTable("#asset-model-table")','native AJAX mappings');
+ await wait(modelGridReady,'native AJAX mappings');
  assert(await evaluate('window.fixtureNavigationMarker===true && !document.querySelector("#asset-data-table")'),'native AJAX replaces content and initializes mapping table without full navigation');
  await evaluate('document.querySelector("#fixture-nav-assets").click()');
  await wait('$.fn.dataTable.isDataTable("#asset-data-table") && $("#asset-data-table").DataTable().page.info().recordsTotal===119','native AJAX assets');
@@ -81,7 +82,7 @@ try{
  await search('009999');await wait(grid+'.page.info().recordsDisplay===1','tag reload');
  assert(await evaluate(grid+'.data()[0].assetNumber==="009999"'),'browser save commits native tags and reload/search reads them');
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('window.jQuery && $.fn.dataTable.isDataTable("#asset-model-table")','model grid');
+ await wait(modelGridReady,'model grid');
  await evaluate('document.querySelector("#asset-model-table input[type=checkbox]").click()');
  await evaluate('document.querySelector("#asset-model-table_wrapper .next").click()');
  await wait('$("#asset-model-table").DataTable().page.info().page===1','model page two');
@@ -139,7 +140,7 @@ try{
  await edit();await control('stale');await reject({alias:'Stale edit'},null,'stale revision');
  await control('reset');
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('$.fn.dataTable.isDataTable("#asset-model-table")','fresh revision');
+ await wait(modelGridReady,'fresh revision');
  await evaluate('window.assetEditorMarker="same-document"');
  await add();await fields({code:'QA-PREFIX-CONFLICT',alias:'Prefix conflict',manualModels:' MODEL-0* \n',modelManufacturer:'Fixture Manufacturer',reviewModels:true});await save();
  await wait('document.querySelector("#asset-prefix-preview") && !document.querySelector("#asset-type-errors").hidden','blocked prefix preview');
@@ -148,7 +149,7 @@ try{
  await wait('!document.querySelector("#asset-prefix-preview")','cancel blocked preview');
  await control('cross');
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('$.fn.dataTable.isDataTable("#asset-model-table")','cross-manufacturer discovery');
+ await wait(modelGridReady,'cross-manufacturer discovery');
  await evaluate('window.assetEditorMarker="same-document";$("#asset-model-table").DataTable().search("MODEL-001").draw();document.querySelector("[data-asset-edit=BROWSER]").click();');
  await evaluate('[...document.querySelectorAll("#asset-model-table input[type=checkbox]")].find(e=>e.getAttribute("data-manufacturer")==="Fixture Manufacturer").click()');
  await reject({manualModels:'',reviewModels:false},'reviewModels','selected cross-manufacturer identifier');
@@ -189,7 +190,7 @@ try{
  assert(await evaluate('fetch("?node=fogassetmanagement&sub=list&download=configuration").then(r=>r.json()).then(c=>c.types.some(t=>t.code==="BROWSER"&&t.expectedRamGiB===16&&t.expectedDiskGB===512))'),'multipart merge preserves expected capacities');
 
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('window.jQuery && $.fn.dataTable.isDataTable("#asset-model-table")','prefix model grid');
+ await wait(modelGridReady,'prefix model grid');
  // A bound draft belongs to its editor target, including selections on hidden pages.
  await edit();
  await evaluate('$("#asset-model-table").DataTable().search("").draw();document.querySelector("#asset-model-table input[type=checkbox]:not(:disabled)").click();void 0');
@@ -223,7 +224,7 @@ try{
  await wait('document.body.innerText.includes("associations saved")','prefix confirmation');
  const afterPrefix=await evaluate('fetch("?node=fogassetmanagement&sub=list&download=configuration").then(r=>r.json())');
  assert(afterPrefix.rules.some(r=>r.mode==='prefix'&&r.pattern==='MODEL-0')&&afterPrefix.rules.some(r=>r.mode==='exact'&&r.pattern=== 'MODEL-001'),'confirmed prefix persists without silently converting exact associations');
- await wait('$.fn.dataTable.isDataTable("#asset-model-table")','post-prefix grid');
+ await wait(modelGridReady,'post-prefix grid');
  await edit();await fields({manualModels:'CONVERTME',modelManufacturer:'Fixture Manufacturer',reviewModels:true});await save();
  await wait('document.querySelector("#asset-type-table").textContent.includes("CONVERTME")','exact conversion fixture saved');
  await edit();
@@ -287,7 +288,7 @@ try{
  const consumedReply=await oldConfirmation(confirmedToken);
  assert(consumedReply.status===409 && consumedReply.data.error,'consumed Q11 confirmation token is rejected');
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings&editType=Q11'});
- await wait('$.fn.dataTable.isDataTable("#asset-model-table") && document.querySelector("#asset-editor-code").value==="Q11"','persisted Q11 reload');
+ await wait(modelGridReady + ' && document.querySelector("#asset-editor-code").value==="Q11"','persisted Q11 reload');
  assert(await evaluate('fetch("?node=fogassetmanagement&sub=list&download=configuration").then(r=>r.json()).then(c=>c.rules.filter(r=>r.type==="Q11"&&r.mode==="prefix"&&r.pattern==="Z9QT").length===1)'),'reload reads exactly one saved Q11 / Z9QT* association');
  assert(await evaluate('document.querySelector("#asset-editor-expectedRamGiB").value==="64" && document.querySelector("#asset-editor-expectedDiskGB").value==="1000.5"'),'reload reads the committed capacities from the signed prefix plan');
  await fields({expectedRamGiB:'',expectedDiskGB:''});await save();
@@ -305,7 +306,7 @@ try{
  for(const width of [1440,430])for(const view of ['assets','mappings','transfer']){
    await send('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:width===430});
    await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view='+view+'&theme='+(width===430?'dark':'light')});
-   await wait(view==='assets'?'window.jQuery && $.fn.dataTable.isDataTable("#asset-data-table") && '+grid+'.data().count()>0':view==='mappings'?'window.jQuery && $.fn.dataTable.isDataTable("#asset-model-table")':'document.querySelector("input[type=file]")','layout '+view);
+   await wait(view==='assets'?'window.jQuery && $.fn.dataTable.isDataTable("#asset-data-table") && '+grid+'.data().count()>0':view==='mappings'?modelGridReady:'document.querySelector("input[type=file]")','layout '+view);
    if(view==='mappings') {
      await edit();
      if(width===430) { await evaluate('window.assetEditorMarker="same-document"');await reject({manualModels:'NARROW-MODEL',modelManufacturer:'Fixture Manufacturer',reviewModels:false},'reviewModels','narrow manufacturer review'); }
@@ -317,7 +318,7 @@ try{
  }
  // New modes use the same editor, native submit feedback and signed contextual review.
  await control('wildcards');await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('document.querySelector("#asset-type-form") && $.fn.dataTable.isDataTable("#asset-model-table")','wildcard editor');
+ await wait(modelGridReady + ' && document.querySelector("#asset-type-form")','wildcard editor');
  await add();await fields({code:'FIXTURE-S7010',alias:'FUTRO S7010',manualModels:'*S7010',modelManufacturer:'FUJITSU',reviewModels:true,expectedRamGiB:'4',expectedDiskGB:'64'});await save();
  await wait('document.querySelector("#asset-prefix-preview")','suffix contextual preview');
  assert(await evaluate('document.querySelector("#asset-prefix-preview").textContent.includes("FUTRO S7010") && document.querySelector("#asset-prefix-preview").textContent.includes("Different manufacturer; not matched")'),'suffix preview shows inventoried hardware and excludes foreign manufacturer');
@@ -334,7 +335,7 @@ try{
  await evaluate('var c=document.querySelector("input[name=confirmPrefixes]");c.click();c.form.querySelector("button[type=submit]").click()');
  await wait('document.body.innerText.includes("associations saved")','contains save');
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('document.querySelector("#asset-type-form") && $.fn.dataTable.isDataTable("#asset-model-table")','wildcard reload');
+ await wait(modelGridReady + ' && document.querySelector("#asset-type-form")','wildcard reload');
  await edit('FIXTURE-S7010');
  assert(await evaluate('document.querySelector("#asset-editor-associations").textContent.includes("*S7010* — Contains")'),'contains association survives reload in unified editor');
  assert(await evaluate('fetch("?node=fogassetmanagement&sub=list&download=configuration").then(r=>r.json()).then(c=>c.rules.some(r=>r.type==="FIXTURE-S7010"&&r.mode==="contains"&&r.pattern==="S7010")&&!c.rules.some(r=>r.type==="FIXTURE-S7010"&&r.mode==="suffix")&&c.types.some(t=>t.code==="FIXTURE-S7010"&&t.expectedRamGiB===4&&t.expectedDiskGB===64))'),'contains edit retains expected capacities and removes suffix');
@@ -342,10 +343,10 @@ try{
  await wait('document.body.innerText.includes("associations saved")','remove contains');
  assert(await evaluate('fetch("?node=fogassetmanagement&sub=list&download=configuration").then(r=>r.json()).then(c=>!c.rules.some(r=>r.type==="FIXTURE-S7010"))'),'contains association removed through unified editor');
  await control('hidden-hosts');await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('$.fn.dataTable.isDataTable("#asset-model-table") && $("#asset-model-table").DataTable().page.info().recordsTotal===0','empty scoped model grid');
+ await wait(modelGridReady + ' && $("#asset-model-table").DataTable().page.info().recordsTotal===0','empty scoped model grid');
  assert(await evaluate('document.querySelectorAll("#asset-model-table_wrapper").length===1'),'empty native model table initializes without placeholder/column errors');
  await control('denied');await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=mappings'});
- await wait('$.fn.dataTable.isDataTable("#asset-model-table")','view-only grid');
+ await wait(modelGridReady,'view-only grid');
  assert(await evaluate('!document.querySelector("#asset-type-form") && !document.querySelector("[data-asset-add]") && $("#asset-model-table").DataTable().columns().count()===7'),'view-only users retain the native model table without edit controls');
  assert(errors.length===0,'no browser JavaScript exceptions');
  assert(cspErrors.length===0,'no CSP violations during direct loads, native AJAX navigation and form workflows');

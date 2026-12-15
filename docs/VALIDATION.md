@@ -27,7 +27,7 @@ The initial guest disk filled during stock schema initialization. Expanding it a
 | PHP and JavaScript suite | 1,060 passing checks on the final package, including model resolution, role and CSRF fixtures, the administrative UI, transfer, API, core discovery, package reader and native package staging. Some upstream Core PHP 8.3 fixtures emitted dynamic-property deprecation notices. |
 | Matching and fallback | Fixtures cover exact, prefix, suffix and contains syntax, normalization, manufacturer boundaries, exact priority, cross-code ties, unknown models and conflict previews. Live inventory acceptance used a Lenovo prefix. Native iPXE fixtures verify that filtered and fallback lists preserve the authorized native choices. |
 | MariaDB | Separate fresh databases passed persistence, lifecycle, reconciliation and concurrent import tests. SQLite fixtures also passed. |
-| Browser | Chromium-based loopback fixture exercised real plugin pages, native FOG JavaScript, responsive views, policies and form flows. |
+| Browser | Chromium-based loopback fixture exercised real plugin pages, native FOG JavaScript, responsive views, policies and form flows. The test waits for DataTables initialization before using its API after navigation. |
 | Build and workflows | Two local builds produced identical bytes. Both workflows passed actionlint. GitHub-hosted CI has not yet run. |
 | FOG 1.6.1 | Ran the official 1.6.1 native manifest compatibility check. It refused this version because 1.7.1 is required. No operational compatibility is claimed. |
 
