@@ -6,7 +6,7 @@
     var buttons = {
         // Buttons 3.0.2 renders Bootstrap collection links without the item class.
         // Set the liner class on this instance so rebuilt menus keep native styling.
-        dom: {collection: {button: {liner: {className: 'dropdown-item'}}}},
+        dom: {collection: {button: {liner: {className: 'dropdown-item link-body-emphasis'}}}},
         buttons: [
             {extend: 'colvis', columns: ':not(.noVis)', text: 'Column Visibility'},
             {text: 'Refresh', action: function (e, dt) {

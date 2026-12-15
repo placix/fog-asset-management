@@ -15,7 +15,7 @@ export function readColumnMenu(buttonSelector) {
                 display: css.display, visibility: css.visibility, opacity: css.opacity,
                 position: css.position, zIndex: css.zIndex, overflowX: css.overflowX,
                 overflowY: css.overflowY, scrollBehavior: css.scrollBehavior, paddingInlineStart: css.paddingInlineStart,
-                textDecorationLine: css.textDecorationLine, backgroundColor: css.backgroundColor,
+                textDecorationLine: css.textDecorationLine, color: css.color, backgroundColor: css.backgroundColor,
                 fontFamily: css.fontFamily, fontSize: css.fontSize, pointerEvents: css.pointerEvents,
                 clipPath: css.clipPath
             }
@@ -46,6 +46,20 @@ export function readColumnMenu(buttonSelector) {
         jqueryAnimated: Boolean(menu && jQuery(menu).is(':animated')),
         items: items.map(item => ({...describeBox(item), pointer: pointer(item)}))
     };
+}
+
+export function menuTextContrast(foreground, background) {
+    const channels = color => color.match(/[\d.]+/g).map(Number);
+    const [br, bg, bb] = channels(background);
+    const [r, g, b, alpha = 1] = channels(foreground);
+    const linear = channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    const light = (red, green, blue) => 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue);
+    const panel = light(br, bg, bb);
+    const text = light(r * alpha + br * (1 - alpha), g * alpha + bg * (1 - alpha), b * alpha + bb * (1 - alpha));
+    return (Math.max(panel, text) + 0.05) / (Math.min(panel, text) + 0.05);
 }
 
 export function observeTagDraws() {

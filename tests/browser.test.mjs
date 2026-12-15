@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {StartupError, startProcess, waitForFixture, waitForDevTools, stopProcess, processDiagnostics} from './browser-startup.mjs';
-import {readColumnMenu, observeTagDraws} from './browser-observations.mjs';
+import {readColumnMenu, menuTextContrast, observeTagDraws} from './browser-observations.mjs';
 import {fileURLToPath} from 'node:url';
 // Optional Node 22+ / Chrome fixture; synthetic loopback service only.
 const project=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -136,6 +136,8 @@ try{
    assert(items.every(item=>item.element.classes.includes('dropdown-item')),'native dropdown item classes '+label);
    assert(items.every(item=>item.style.textDecorationLine==='none'&&parseFloat(item.style.paddingInlineStart)>0),'native dropdown item decoration and spacing '+label);
    assert(items.every(item=>item.pointer.reaches),'all column visibility options receive pointer input '+label);
+   const minimumContrast=Math.min(...items.map(item=>menuTextContrast(item.style.color,menu.style.backgroundColor)));
+   assert(minimumContrast>=4.5,'column visibility text contrast '+label+' '+minimumContrast.toFixed(2));
    await keyPress('Escape',27);
    await wait('!document.querySelector(".dt-button-collection")','Escape closes the column collection');
    await openColumnMenu(table);

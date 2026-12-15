@@ -25,7 +25,7 @@ jobs:
         working-directory: release
         run: |
           sha256sum --strict --check assetmanagement-0.4.11-fog171-172.tar.gz.sha256
-          printf '%s  %s\n' f3bee126c1ea15e5ed9e9f84bb854d2a0793998190a5125cf19e064f5340f40e assetmanagement-0.4.11-fog171-172.tar.gz | sha256sum --strict --check
+          printf '%s  %s\n' c4ab55c138acec8563736b6572eefd7ecd713b226b51f5c31fe249dfbd4d46e7 assetmanagement-0.4.11-fog171-172.tar.gz | sha256sum --strict --check
           cp ../docs/RELEASE-NOTES-0.4.11.md RELEASE-NOTES.md
       - uses: actions/upload-artifact@v4
         with:
