@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -36,7 +36,7 @@ jobs:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '22.23.5'
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -57,6 +57,17 @@ jobs:
             '
       - name: Run local and native FOG source fixtures
         run: python scripts/test.py --fog-web .fog-reference/packages/web --fog-version ${{ matrix.fog }} --package dist/assetmanagement-0.4.11-fog171-172.tar.gz
+      - name: Install pinned Chrome for Testing
+        if: matrix.php == '8.4'
+        env:
+          CHROME_VERSION: '158.0.8127.88'
+          CHROME_SHA256: 59e3b43f8b3aaa292238fbdcfb36a93127debd53e212510dcdc2cc8812b4b57e
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --retry 2 -o chrome-linux64.zip \
+            "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/linux64/chrome-linux64.zip"
+          printf '%s  %s\n' "$CHROME_SHA256" chrome-linux64.zip | sha256sum --strict --check
+          unzip -q chrome-linux64.zip
       - name: Run browser layout regression
         if: matrix.php == '8.4'
         env:
@@ -65,16 +76,20 @@ jobs:
           uname -sm
           node --version
           php -r 'echo PHP_VERSION, PHP_EOL;'
-          google-chrome --version
+          grep '^PRETTY_NAME=' /etc/os-release
+          "$RUNNER_TEMP/chrome-linux64/chrome" --version
+          fc-match sans-serif
           node -p 'JSON.stringify({cpus: require("node:os").availableParallelism(), memoryMiB: Math.round(require("node:os").totalmem()/1048576)})'
           node --test tests/browser-startup.test.mjs
-          node tests/browser.test.mjs "$(command -v php)" .fog-reference/packages/web "$(command -v google-chrome)"
+          node tests/browser.test.mjs "$(command -v php)" .fog-reference/packages/web "$RUNNER_TEMP/chrome-linux64/chrome"
       - name: Upload anonymized browser diagnostics
         if: failure() && matrix.php == '8.4'
         uses: actions/upload-artifact@v4
         with:
           name: browser-diagnostics-${{ matrix.fog }}-php${{ matrix.php }}
-          path: ${{ runner.temp }}/asset-browser-diagnostics.json
+          path: |
+            ${{ runner.temp }}/asset-browser-diagnostics.json
+            ${{ runner.temp }}/asset-browser-menu.png
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: matrix.php == '8.4' && matrix.fog == '1.7.2'
