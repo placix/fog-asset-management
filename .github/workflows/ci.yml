@@ -52,23 +52,16 @@ jobs:
               git config --global --add safe.directory /workspace
               python3 -c "import zlib; assert zlib.ZLIB_RUNTIME_VERSION == \"1.2.13\""
               python3 scripts/package.py
-              python3 scripts/package.py --output .local/rebuild
-              cmp dist/*.tar.gz .local/rebuild/*.tar.gz
+              comparison=$(mktemp -d)
+              trap "rm -rf -- \"$comparison\"" EXIT
+              python3 scripts/package.py --output "$comparison"
+              archive=assetmanagement-0.4.11-fog171-172.tar.gz
+              cmp "dist/$archive" "$comparison/$archive"
+              cmp "dist/$archive.sha256" "$comparison/$archive.sha256"
             '
       - name: Run local and native FOG source fixtures
         run: python scripts/test.py --fog-web .fog-reference/packages/web --fog-version ${{ matrix.fog }} --package dist/assetmanagement-0.4.11-fog171-172.tar.gz
-      - name: Install pinned Chrome for Testing
-        if: matrix.php == '8.4'
-        env:
-          CHROME_VERSION: '158.0.8127.88'
-          CHROME_SHA256: 59e3b43f8b3aaa292238fbdcfb36a93127debd53e212510dcdc2cc8812b4b57e
-        run: |
-          cd "$RUNNER_TEMP"
-          curl --fail --silent --show-error --retry 2 -o chrome-linux64.zip \
-            "https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/linux64/chrome-linux64.zip"
-          printf '%s  %s\n' "$CHROME_SHA256" chrome-linux64.zip | sha256sum --strict --check
-          unzip -q chrome-linux64.zip
-      - name: Run browser layout regression
+      - name: Verify browser startup
         if: matrix.php == '8.4'
         env:
           ASSET_BROWSER_DIAGNOSTICS: ${{ runner.temp }}/asset-browser-diagnostics.json
@@ -77,11 +70,16 @@ jobs:
           node --version
           php -r 'echo PHP_VERSION, PHP_EOL;'
           grep '^PRETTY_NAME=' /etc/os-release
-          "$RUNNER_TEMP/chrome-linux64/chrome" --version
+          google-chrome --version
           fc-match sans-serif
           node -p 'JSON.stringify({cpus: require("node:os").availableParallelism(), memoryMiB: Math.round(require("node:os").totalmem()/1048576)})'
           node --test tests/browser-startup.test.mjs
-          node tests/browser.test.mjs "$(command -v php)" .fog-reference/packages/web "$RUNNER_TEMP/chrome-linux64/chrome"
+          node tests/browser.test.mjs "$(command -v php)" .fog-reference/packages/web "$(command -v google-chrome)" startup
+      - name: Run browser layout regression
+        if: matrix.php == '8.4'
+        env:
+          ASSET_BROWSER_DIAGNOSTICS: ${{ runner.temp }}/asset-browser-diagnostics.json
+        run: node tests/browser.test.mjs "$(command -v php)" .fog-reference/packages/web "$(command -v google-chrome)"
       - name: Upload anonymized browser diagnostics
         if: failure() && matrix.php == '8.4'
         uses: actions/upload-artifact@v4
