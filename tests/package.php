@@ -40,7 +40,7 @@ function rejectsTar(string $tar, string $message): void
 }
 
 $project = dirname(__DIR__);
-$archive = $argv[1] ?? $project . '/dist/assetmanagement-0.4.9-fog171.tar.gz';
+$archive = $argv[1] ?? $project . '/dist/assetmanagement-0.4.10-fog171-172.tar.gz';
 $hashes = PluginPackage::validate($archive);
 packageCheck(count($hashes) === 20, 'exactly twenty required regular files under one plugin directory');
 $contents = [];
@@ -89,7 +89,7 @@ unset($withoutLicense['assetmanagement/LICENSE']);
 rejectsTar($root . implode('', $withoutLicense) . $end, 'missing license rejected');
 foreach ([
     str_replace("'name' => 'assetmanagement'", "'name' => 'differentplugin'", $manifest) => 'manifest name mismatch',
-    str_replace("'version' => '0.4.9'", "'version' => '9.9.9'", $manifest) => 'manifest version mismatch',
+    str_replace("'version' => '0.4.10'", "'version' => '9.9.9'", $manifest) => 'manifest version mismatch',
     "<?php \$fog_plugin = ['name' => 'assetmanagement' 'version' => '0.4.8'];" => 'invalid PHP syntax',
     $manifest . "\nexit('Manifest executed');" => 'executable manifest suffix',
 ] as $badManifest => $label) {

@@ -4,8 +4,8 @@ $fog_plugin = [
     'name' => 'assetmanagement',
     'description' => 'Asset Management. Native inventory asset tags and configurable hardware model classification.',
     'menuicon' => 'fa fa-tags fa-fw',
-    'version' => '0.4.9',
+    'version' => '0.4.10',
     'fog_min' => '1.7.1',
-    'fog_max' => '1.7.1',
+    'fog_max' => '1.7.2',
     'requires' => [],
 ];

@@ -24,10 +24,11 @@ jobs:
       - name: Verify the package and add release notes
         working-directory: release
         run: |
-          sha256sum --strict --check assetmanagement-0.4.9-fog171.tar.gz.sha256
-          cp ../docs/RELEASE-NOTES-0.4.9.md RELEASE-NOTES.md
+          sha256sum --strict --check assetmanagement-0.4.10-fog171-172.tar.gz.sha256
+          printf '%s  %s\n' b8b4f2b32890592a861cd4e1b31c98140f89d78e463605f8a8751bcb55edd784 assetmanagement-0.4.10-fog171-172.tar.gz | sha256sum --strict --check
+          cp ../docs/RELEASE-NOTES-0.4.10.md RELEASE-NOTES.md
       - uses: actions/upload-artifact@v4
         with:
-          name: fog-asset-management-v0.4.9-release-candidate
+          name: fog-asset-management-v0.4.10-release-candidate
           path: release/
           if-no-files-found: error

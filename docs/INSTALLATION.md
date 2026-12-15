@@ -2,12 +2,12 @@
 
 ## Requirements
 
-Use the official [FOG 1.7.1 release](https://github.com/FOGProject/fogproject/releases/tag/1.7.1) and its matching FOS 1.7.1 components. The manifest admits exactly 1.7.1. The native FOG 1.6.1 manifest check rejects version 0.4.9. Use FOG's supported PHP stack with PDO MySQL and InnoDB. The plugin uses native plugin discovery, the router, permissions, the database connector, the asset-serving path and optionally FOGPluginRunner. It has no Composer runtime dependencies.
+Use official [FOG 1.7.1](https://github.com/FOGProject/fogproject/releases/tag/1.7.1) or [FOG 1.7.2](https://github.com/FOGProject/fogproject/releases/tag/1.7.2) with the matching FOS release. Asset Management 0.4.10 supports this version range. FOG 1.6.1 is unsupported. Use FOG's supported PHP stack with PDO MySQL and InnoDB. The plugin uses native plugin discovery, the router, permissions, the database connector, the asset-serving path and optionally FOGPluginRunner. It has no Composer runtime dependencies.
 
 ## Install
 
 1. Back up the target FOG database and existing plugin directory. Enable Plugin System in native FOG if needed. Use a FOG administrator account.
-2. Build the archive with `python scripts/package.py` or obtain the approved release archive. Check the SHA-256 sidecar through a trusted channel, for example `sha256sum -c assetmanagement-0.4.9-fog171.tar.gz.sha256`.
+2. Build the archive with `python scripts/package.py` or obtain the approved release archive. Check the SHA-256 sidecar through a trusted channel, for example `sha256sum -c assetmanagement-0.4.10-fog171-172.tar.gz.sha256`.
 3. In Plugin Management, choose the native archive upload action, review the slug `assetmanagement` and version, then confirm. The upload places the package under FOG's configured external `FOG_PLUGIN_DIR`. Native upload requires `FOG_PLUGIN_UI_INSTALL_ENABLED` and write access to the plugin directory through the upstream `bin/fog-plugin-uploads.sh enable` mechanism. Use `bin/fog-plugin-uploads.sh disable` after uploads if required by local policy. For administrator-managed installation, stage the verified `assetmanagement/` directory there with web read access and appropriate ownership. Ensure FOG serves its JavaScript through the native external-plugin asset path.
 4. Discover, install and activate through native Plugin Management. Installation applies the nine schema steps. Verify that Asset Management appears, the catalog is empty on a clean install and both scripts load. Check the validation matrix before enabling optional automation or PXE filtering.
 

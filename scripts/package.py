@@ -31,7 +31,7 @@ def build(php, output):
     paths = subprocess.check_output([php, str(VALIDATOR), "--files"], text=True).splitlines()
     manifest = regular_source("assetmanagement/config/plugin.config.php").read_text(encoding="utf-8")
     version = re.search(r"'version'\s*=>\s*'([0-9]+\.[0-9]+\.[0-9]+)'", manifest).group(1)
-    target = output / f"assetmanagement-{version}-fog171.tar.gz"
+    target = output / f"assetmanagement-{version}-fog171-172.tar.gz"
     sidecar = target.with_name(target.name + ".sha256")
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=output) as temp:

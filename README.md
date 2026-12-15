@@ -2,7 +2,7 @@
 
 FOG Asset Management classifies registered computers using the SMBIOS data already collected by FOG. Administrators maintain a catalog of logical models and rules, manage physical asset numbers, and review how inventory resolves. Optional filtering narrows FOG's native Deploy Image menu using the assigned model code.
 
-This standalone baseline retains plugin version **0.4.9** and targets **FOG and FOS 1.7.1**. See the [validation report](docs/VALIDATION.md) for the distinction between fixture results and installed-server qualification.
+Asset Management **0.4.10** supports official **FOG 1.7.1 and 1.7.2** with their corresponding FOS releases. See the [0.4.10 qualification report](docs/QUALIFICATION-0.4.10.md) for the installed-server and fixture test matrix.
 
 - Manage logical models, aliases, manufacturer aliases, identification rules and optional RAM/disk expectations.
 - Preview reconciliation and protect existing manual assignments. Link directly to the native host record.
@@ -13,4 +13,4 @@ This standalone baseline retains plugin version **0.4.9** and targets **FOG and 
 
 The [Lenovo example](examples/README.md) is optional. Release clearance and source provenance are recorded in the [release review](docs/RELEASE-REVIEW.md) and [confidentiality review](docs/PRIVACY.md).
 
-[Release notes](docs/RELEASE-NOTES-0.4.9.md) · [License review](docs/LICENSE-REVIEW.md) · [Release readiness](docs/RELEASE-READINESS.md)
+[Release notes](docs/RELEASE-NOTES-0.4.10.md) · [License review](docs/LICENSE-REVIEW.md) · [Release qualification](docs/QUALIFICATION-0.4.10.md)

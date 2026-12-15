@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.10
+
+- Extend the FOG compatibility bound to 1.7.2 and retain 1.7.1. Use the corresponding official FOS release.
+- Run native FOG fixtures on both versions, including scoped iPXE filtering and fallback for an unavailable image-branch layout.
+- Retain the nine plugin schema steps, existing matching rules and plugin API.
+
 ## 0.4.9
 
 - Standalone baseline from the existing Asset Management plugin for FOG 1.7.1. Preserves its manifest and nine schema steps.

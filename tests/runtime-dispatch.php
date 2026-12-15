@@ -1,5 +1,5 @@
 <?php
-// Real FOG 1.7.1 dispatcher/authentication/CSRF classes with a synthetic user and SQLite.
+// Real FOG dispatcher/authentication/CSRF classes with a synthetic user and SQLite.
 // No login, installed plugin activation, web server or browser is exercised.
 $web = $argv[1] ?? '';
 if (!is_file($web . '/../../tests/lib/fog-test-harness.php')) {
@@ -133,7 +133,7 @@ if (in_array($guardScenario, ['csrf-denied', 'permission-denied', 'host-edit-den
             fwrite(STDERR, 'FAIL: real guard ' . $scenario . "\n");
             exit(1);
         }
-        echo 'PASS: real FOG 1.7.1 guard ' . $scenario . " rejects with 403 and no writes.\n";
+        echo 'PASS: real FOG guard ' . $scenario . " rejects with 403 and no writes.\n";
     });
     dispatchAsset(['action' => strpos($scenario, 'model-') === 0 ? 'confirmModels' : (strpos($scenario, 'pxe-') === 0 ? 'pxeFilter' : (strpos($scenario, 'import-') === 0 ? 'confirmImport' : ($scenario === 'host-edit-denied' ? 'tags' : 'saveModels'))),
         '_csrf' => $guardScenario === 'csrf-denied' ? 'invalid' : $token, 'revision' => 0]);
@@ -187,4 +187,4 @@ dispatchAsset(['action'=>'confirmImport','_csrf'=>$token,'revision'=>$repository
 verify($pdo->query("SELECT COUNT(*) FROM assetType WHERE atCode='NATIVE-IMPORT'")->fetchColumn() == 1,
     'real FOG dispatcher applies confirmed configuration import');
 ob_end_clean();
-echo "PASS: real FOG 1.7.1 dispatch, PXE settings, import, catalog reload and native tag SQL fixtures (not live FOG).\n";
+echo "PASS: real FOG dispatch, PXE settings, import, catalog reload and native tag SQL fixtures (not live FOG).\n";

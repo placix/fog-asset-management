@@ -14,7 +14,7 @@ define('DS', DIRECTORY_SEPARATOR);
 define('BASEPATH', realpath($web) . DS);
 define('FOG_PLUGIN_DIR', $work . '/plugins');
 define('FOG_CACHE_DIR', $work . '/cache');
-define('FOG_VERSION', '1.7.1');
+define('FOG_VERSION', $argv[3] ?? '1.7.1');
 if (!function_exists('_')) {
     function _($message) { return $message; }
 }

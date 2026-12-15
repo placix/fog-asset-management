@@ -25,7 +25,7 @@ ROUTE_DENIALS = (
 )
 
 
-def test(php, node, reference, package):
+def test(php, node, reference, package, fog_version):
     env = {key: value for key, value in os.environ.items()
            if key not in {"ASSET_TEST_DSN", "ASSET_TEST_USER", "ASSET_TEST_PASSWORD"}}
     def run(*command):
@@ -47,7 +47,7 @@ def test(php, node, reference, package):
         if not (reference / "commons" / "init.php").is_file() or not (
             reference / "../../tests/lib/fog-test-harness.php"
         ).is_file():
-            raise FileNotFoundError("Pass packages/web within the complete FOG 1.7.1 source tree")
+            raise FileNotFoundError("Pass packages/web within the complete supported FOG source tree")
         for fixture in ("fog-compat", "form-feedback", "configuration-download", "pxe-menu",
                         "table-endpoint", "runtime-dispatch"):
             run(php, f"tests/{fixture}.php", str(reference))
@@ -55,7 +55,7 @@ def test(php, node, reference, package):
             run(php, "tests/runtime-dispatch.php", str(reference), scenario)
         run(node, "tests/form-submit.test.js", str(reference))
         if package:
-            run(php, "tests/native-package.php", str(reference), str(package.resolve()))
+            run(php, "tests/native-package.php", str(reference), str(package.resolve()), fog_version)
 
 
 if __name__ == "__main__":
@@ -64,5 +64,6 @@ if __name__ == "__main__":
     parser.add_argument("--node", default="node")
     parser.add_argument("--fog-web", type=Path)
     parser.add_argument("--package", type=Path)
+    parser.add_argument("--fog-version", default="1.7.1", choices=("1.7.1", "1.7.2"))
     args = parser.parse_args()
-    test(args.php, args.node, args.fog_web.resolve() if args.fog_web else None, args.package)
+    test(args.php, args.node, args.fog_web.resolve() if args.fog_web else None, args.package, args.fog_version)

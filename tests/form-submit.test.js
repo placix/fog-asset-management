@@ -1,5 +1,5 @@
 'use strict';
-// Event/unit simulation using real FOG 1.7.1 submit blocker + processForm, not a browser/auth test.
+// Event/unit simulation using real FOG submit blocker + processForm, not a browser/auth test.
 const fs=require('fs'), vm=require('vm'), assert=require('assert');
 const root=process.argv[2];if(!root)throw Error('Pass pinned FOG packages/web');
 const core=fs.readFileSync(root+'/management/js/fog/fog.common.js','utf8');

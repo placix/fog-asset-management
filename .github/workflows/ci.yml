@@ -14,6 +14,12 @@ jobs:
     strategy:
       matrix:
         php: ['8.2', '8.4']
+        fog: ['1.7.1', '1.7.2']
+        include:
+          - fog: '1.7.1'
+            fog-ref: c7eb48301daaa9f69d4614d06c643a12f0590fd2
+          - fog: '1.7.2'
+            fog-ref: 383464faeec0b1a56f7a5ce05475d5047fd146df
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,7 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: FOGProject/fogproject
-          ref: c7eb48301daaa9f69d4614d06c643a12f0590fd2
+          ref: ${{ matrix.fog-ref }}
           path: .fog-reference
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -37,13 +43,21 @@ jobs:
           extensions: pdo_sqlite, gettext, mbstring, sockets, openssl, dom
       - name: Build and verify reproducibility
         run: |
-          python scripts/package.py
-          python scripts/package.py --output .local/rebuild
-          cmp dist/*.tar.gz .local/rebuild/*.tar.gz
+          docker run --rm --volume "$PWD:/workspace" --workdir /workspace \
+            debian:12-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e \
+            bash -euc '
+              apt-get update -qq
+              apt-get install -y --no-install-recommends git python3 php-cli
+              git config --global --add safe.directory /workspace
+              python3 -c "import zlib; assert zlib.ZLIB_RUNTIME_VERSION == \"1.2.13\""
+              python3 scripts/package.py
+              python3 scripts/package.py --output .local/rebuild
+              cmp dist/*.tar.gz .local/rebuild/*.tar.gz
+            '
       - name: Run local and native FOG source fixtures
-        run: python scripts/test.py --fog-web .fog-reference/packages/web --package dist/assetmanagement-0.4.9-fog171.tar.gz
+        run: python scripts/test.py --fog-web .fog-reference/packages/web --fog-version ${{ matrix.fog }} --package dist/assetmanagement-0.4.10-fog171-172.tar.gz
       - uses: actions/upload-artifact@v4
-        if: matrix.php == '8.4'
+        if: matrix.php == '8.4' && matrix.fog == '1.7.2'
         with:
           name: fog-asset-management-package
           path: dist/

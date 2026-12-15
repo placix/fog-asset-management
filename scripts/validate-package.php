@@ -103,8 +103,8 @@ final class PluginPackage
                 $values[$key] = $match[2];
             }
         }
-        if ($depth !== 1 || ($values['name'] ?? '') !== 'assetmanagement' || ($values['version'] ?? '') !== '0.4.9') {
-            throw new RuntimeException('Manifest plugin name/version does not match assetmanagement 0.4.9.');
+        if ($depth !== 1 || ($values['name'] ?? '') !== 'assetmanagement' || ($values['version'] ?? '') !== '0.4.10') {
+            throw new RuntimeException('Manifest plugin name/version does not match assetmanagement 0.4.10.');
         }
     }
 
@@ -200,8 +200,8 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
         if (($argv[1] ?? '') === '--files') {
             echo implode("\n", PluginPackage::files()) . "\n";
         } else {
-            $files = PluginPackage::validate($argv[1] ?? __DIR__ . '/../dist/assetmanagement-0.4.9-fog171.tar.gz');
-            echo 'Valid assetmanagement 0.4.9 package: ' . count($files) . " regular files.\n";
+            $files = PluginPackage::validate($argv[1] ?? __DIR__ . '/../dist/assetmanagement-0.4.10-fog171-172.tar.gz');
+            echo 'Valid assetmanagement 0.4.10 package: ' . count($files) . " regular files.\n";
         }
     } catch (Throwable $error) {
         fwrite(STDERR, 'Package validation failed: ' . $error->getMessage() . "\n");

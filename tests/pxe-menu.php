@@ -1,7 +1,7 @@
 <?php
-// Real pinned FOG 1.7.1 menu, Route, models and hook dispatch; synthetic query results, no server/task execution.
+// Real pinned FOG menu, Route, models and hook dispatch; synthetic query results, no server/task execution.
 $web = $argv[1] ?? '';
-if (!is_file($web . '/../../tests/lib/fog-test-harness.php')) { exit("Supply the pinned FOG 1.7.1 packages/web path.\n"); }
+if (!is_file($web . '/../../tests/lib/fog-test-harness.php')) { exit("Supply the pinned FOG packages/web path.\n"); }
 require __DIR__ . '/bootstrap.php';
 define('FOG_PLUGIN_DIR', dirname(__DIR__));
 require $web . '/../../tests/lib/fog-test-harness.php';
@@ -75,7 +75,7 @@ $property = new ReflectionProperty(\FOG\Base\FOGBase::class, 'HookManager'); $pr
 $hooks = $property->getValue();
 $hooks->register('IPXE_EDIT', static function ($args) use (&$native) { $native = $args['ipxe']; });
 ob_start(); $menu->printImageList(); $nativeOutput = ob_get_clean();
-verify(isset($native['ImageListing'], $native['pathofimage' . $names[0]]), 'real FOG 1.7.1 ImageListing and keyed path branches captured');
+verify(isset($native['ImageListing'], $native['pathofimage' . $names[0]]), 'real FOG ImageListing and keyed path branches captured');
 verify(strpos($nativeOutput, 'choose --default path4 --timeout 3000') !== false, 'native assigned image timeout reproduced');
 $images = [];
 foreach ($db->pdo->images as $row) { $images[] = ['id' => $row['imageID'], 'name' => $row['imageName'], 'enabled' => 1]; }
@@ -134,6 +134,24 @@ $scoped = $nativeSubset;
 $hook->images(['ipxe' => &$scoped, 'Host' => $host]);
 verify(isset($scoped['assetimage1'], $scoped['assetimage3']) && !isset($scoped['assetimage2']),
     'filtered menu is limited to the authorized image branches supplied by native FOG');
+$changed = [];
+foreach ($nativeSubset as $key => $lines) {
+    $changed[strpos($key, 'pathofimage') === 0 ? 'futureImage' . substr($key, 11) : $key] = $lines;
+}
+$expected = $changed;
+foreach ($expected['ImageListing'] as &$line) {
+    if (strpos($line, 'choose ') === 0) { $line = 'choose target && goto ${target} || goto MENU'; }
+}
+unset($line);
+array_splice($expected['ImageListing'], 3, 0,
+    ['item --gap -- Device type filter unavailable - showing the native enabled image list.']);
+$hook->images(['ipxe' => &$changed, 'Host' => $host]);
+verify($changed === $expected, 'unknown native branch keys preserve the scoped branches and require manual selection');
+$noListing = $nativeSubset;
+unset($noListing['ImageListing']);
+$unchanged = $noListing;
+$hook->images(['ipxe' => &$noListing, 'Host' => $host]);
+verify($noListing === $unchanged, 'a missing list marker leaves the hook batch alone');
 $scopedFallback = PxeImageMenu::fallback($nativeSubset);
 verify(!isset($scopedFallback['assetimage2']) && isset($scopedFallback['assetimage4']),
     'fallback retains only the original authorized image choices');

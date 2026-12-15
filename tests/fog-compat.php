@@ -31,9 +31,10 @@ foreach ($files as $file) {
 }
 $manifest = \FOG\Items\Plugin::readManifest(FOG_PLUGIN_DIR . '/assetmanagement');
 verify($manifest['name'] === 'assetmanagement', 'manifest discovery');
-verify(\FOG\Items\Plugin::compatError($manifest, '1.7.1') === '', 'target version admitted');
+verify(\FOG\Items\Plugin::compatError($manifest, '1.7.1') === '', 'FOG 1.7.1 admitted');
 verify(\FOG\Items\Plugin::compatError($manifest, '1.7.0') !== '', 'older FOG refused');
-verify(\FOG\Items\Plugin::compatError($manifest, '1.7.2') !== '', 'unverified next release refused');
+verify(\FOG\Items\Plugin::compatError($manifest, '1.7.2') === '', 'FOG 1.7.2 admitted');
+verify(\FOG\Items\Plugin::compatError($manifest, '1.7.3') !== '', 'unqualified newer FOG refused');
 $hook = (new ReflectionClass('FOG\\Plugins\\AssetManagement\\Hooks\\AssetMenu'))->newInstanceWithoutConstructor();
 $routes = [];
 $hook->deviceTypeRoutes(['routes' => &$routes]);
