@@ -20,3 +20,9 @@ Keep the PHP manifest, version-bound archive validator, documentation and CI tar
 After license clearance, privacy review and installed-server qualification, tag the reviewed commit `v0.4.9`, rebuild on the pinned CI toolchain and compare two builds. Release the package, its SHA-256 sidecar and the changelog after maintainer approval. The manually dispatched release workflow reuses CI and bundles the verified package, checksum, and release notes for the maintainer. See [GitHub repository setup](docs/GITHUB-REPOSITORY.md).
 
 Downstream installations can pin a reviewed release and digest, verify the artifact through their own qualification process, and keep organization-specific catalogs and configuration outside this project. Feed generic fixes back into this repository to keep a single source of functionality.
+
+## Confidentiality review
+
+Before committing, scan the candidate and Git history with `python scripts/check-confidentiality.py --history --gitleaks gitleaks`. Review Git identities, commit messages, the rendered contents of each new screenshot, and any local exceptions. The package builder scans the candidate before assembly and the archive before promotion. Set `ASSET_GITLEAKS` to run a redacted Gitleaks scan during packaging. Integrators can supply a private list of literals with `--private-terms` or `ASSET_PRIVACY_TERMS`. Keep that file outside the checkout. Findings from its rules omit the matched text.
+
+Use synthetic identifiers and reserve real inventories, configuration, local paths and qualification records for their own access-controlled environments. The scanner can flag patterns and image metadata. Review meaning, source provenance and visible image content separately. Repository and release changes do not authorize any public replies or other communications.

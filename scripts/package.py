@@ -5,6 +5,7 @@ import hashlib
 import io
 import re
 import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -17,7 +18,7 @@ def regular_source(relative):
     path = ROOT
     for part in Path(relative).parts:
         path /= part
-        if path.is_symlink() or path.is_junction():
+        if path.is_symlink() or path.resolve() != path:
             raise ValueError(f"Package input is a link: {relative}")
     if not path.is_file():
         raise ValueError(f"Missing regular package input: {relative}")
@@ -25,6 +26,8 @@ def regular_source(relative):
 
 
 def build(php, output):
+    privacy_check = [sys.executable, str(ROOT / "scripts" / "check-confidentiality.py")]
+    subprocess.run(privacy_check, check=True)
     paths = subprocess.check_output([php, str(VALIDATOR), "--files"], text=True).splitlines()
     manifest = regular_source("assetmanagement/config/plugin.config.php").read_text(encoding="utf-8")
     version = re.search(r"'version'\s*=>\s*'([0-9]+\.[0-9]+\.[0-9]+)'", manifest).group(1)
@@ -55,6 +58,7 @@ def build(php, output):
                 archive.addfile(entry, io.BytesIO(data))
 
         subprocess.run([php, str(VALIDATOR), str(candidate)], check=True)
+        subprocess.run([*privacy_check, "--package", str(candidate)], check=True)
         digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
         candidate_checksum = Path(temp) / sidecar.name
         candidate_checksum.write_text(f"{digest}  {target.name}\n", encoding="ascii", newline="\n")
