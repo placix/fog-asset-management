@@ -236,6 +236,33 @@ try{
    ]){
      await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view='+view+'&theme='+theme});
      await wait((table?'window.jQuery && $.fn.dataTable?.isDataTable("#'+table+'") && ':'')+ready+' && document.documentElement.dataset.bsTheme==="'+theme+'"','UI matrix '+view+' '+theme+' '+width);
+     if(view==='mappings'){
+       const toolbar=await evaluate(`(()=>{
+         const select=document.querySelector('#asset-editor-type');
+         select.add(new Option('Portable engineering workstation with extended display and memory','FIXTURE-LONG-TYPE'));
+         select.value='FIXTURE-LONG-TYPE';
+         const label=select.labels[0];
+         const button=document.querySelector('[data-asset-open-editor]');
+         const status=document.querySelector('#asset-model-selection');
+         const rect=select.getBoundingClientRect();
+         const css=getComputedStyle(select);
+         const center=element=>{const box=element.getBoundingClientRect();return box.top+box.height/2;};
+         const canvas=document.createElement('canvas').getContext('2d');
+         canvas.font=css.fontWeight+' '+css.fontSize+' '+css.fontFamily;
+         return {
+           aligned:[button,label,status].every(element=>Math.abs(center(element)-center(select))<2),
+           inlineSpace:select.clientWidth-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight),
+           optionWidth:canvas.measureText(select.selectedOptions[0].textContent).width,
+           right:rect.right, containerRight:select.closest('.card-body').getBoundingClientRect().right,
+           padding:parseFloat(css.paddingRight),
+           arrowRoom:parseFloat(css.backgroundSize)+Number(css.backgroundPositionX.match(/- ([0-9.]+)px/)?.[1]||0)
+         };
+       })()`);
+       assert(toolbar.right<=toolbar.containerRight+1 && toolbar.padding>toolbar.arrowRoom,
+         'device type fits its toolbar and clears the dropdown arrow '+theme+' '+width+' '+JSON.stringify(toolbar));
+       if(width>=1440) assert(toolbar.aligned && toolbar.inlineSpace>=toolbar.optionWidth-1,
+         'model toolbar aligns with room for a long option '+theme+' '+width+' '+JSON.stringify(toolbar));
+     }
      assert(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'no page overflow '+view+' '+theme+' '+width);
      if(table){
        await assertFooterSpacing('#'+table,view+' '+theme+' '+width);

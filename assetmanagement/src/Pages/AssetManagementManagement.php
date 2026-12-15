@@ -570,7 +570,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
         $data = $this->tableData($repository, $request);
         $this->card('Assets');
         echo '<div id="asset-table-filters" class="row g-3 mb-3"><label class="col-12 col-md-6">Search by '
-            . '<select id="asset-search-mode" class="form-select">';
+            . '<select id="asset-search-mode" class="form-select pe-5">';
         foreach (['asset'=>'Asset Number (exact)','hostname'=>'Hostname','all'=>'Asset Number or Hostname'] as $key=>$label) {
             echo '<option value="' . $key . '"' . ($request['mode'] === $key ? ' selected' : '') . '>' . $label . '</option>';
         }
@@ -696,7 +696,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
             }
             $this->form('reviewImport', $revision);
             echo '<input type="hidden" name="importToken" value="' . self::e($pending['token']) . '">'
-                . '<details class="col-12"><summary>Advanced import options</summary><div class="row g-3 mt-1"><label class="col-12 col-md-6">Mode <select class="form-select mt-2" name="importMode">'
+                . '<details class="col-12"><summary>Advanced import options</summary><div class="row g-3 mt-1"><label class="col-12 col-md-6">Mode <select class="form-select pe-5 mt-2" name="importMode">'
                 . '<option value="merge"' . ($pending['mode'] === 'merge' ? ' selected' : '') . '>Merge (default)</option>'
                 . '<option value="restore"' . ($pending['mode'] === 'restore' ? ' selected' : '') . '>Restore complete backup</option></select></label>'
                 . '<label class="col-12"><input class="form-check-input" type="checkbox" name="overwriteDefinitions" value="yes"'
@@ -812,9 +812,10 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
         echo '<p class="form-text mb-1">Registered hosts in your scope with one inventory record. Incomplete entries remain unavailable for assignment.</p>';
         if ($manage) {
             echo '<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><button type="button" class="btn btn-default btn-sm" data-asset-open-editor>Assign selected models</button>'
-                . '<label class="small">Device type <select id="asset-editor-type" class="form-select form-select-sm"' . ($pending ? ' disabled' : '') . '><option value="">Create new device type</option>';
+                . '<div class="d-flex flex-wrap align-items-center gap-2 mw-100"><label for="asset-editor-type" class="form-label small mb-0">Device type</label>'
+                . '<select id="asset-editor-type" class="form-select form-select-sm w-auto mw-100 pe-5 text-truncate"' . ($pending ? ' disabled' : '') . '><option value="">Create new device type</option>';
             foreach ($types as $type) { echo '<option value="' . self::e($type['code']) . '"' . ($type['code'] === $draft['code'] ? ' selected' : '') . '>' . self::e($type['code'] . ' — ' . $type['alias']) . '</option>'; }
-            echo '</select></label><span id="asset-model-selection" class="small" role="status">Selections persist across search and pages.</span></div>';
+            echo '</select></div><span id="asset-model-selection" class="small" role="status">Selections persist across search and pages.</span></div>';
         }
         echo '<table id="asset-model-table" class="table table-sm table-striped table-hover align-middle"><thead><tr>'
             . ($manage ? '<th scope="col" data-model-select>Select</th>' : '') . '<th scope="col">Hardware Model</th><th scope="col">Manufacturer</th><th scope="col">Registered hosts</th><th scope="col">Internal Device Type</th><th scope="col">Model Alias</th><th scope="col">Assignment status</th><th scope="col">Matching rule</th>'
@@ -989,8 +990,8 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
         $this->field('manufacturer', 'Manufacturer key');
         $this->field('code', 'Internal type code');
         $this->field('pattern', 'Model identifier');
-        echo '<label class="col-12 col-md-6">Source <select class="form-select mt-2" name="source"><option>sysproduct</option><option>sysversion</option><option>mbproductname</option></select></label>'
-            . '<label class="col-12 col-md-6">Match <select class="form-select mt-2" name="mode"><option>exact</option><option>prefix</option><option>suffix</option><option>contains</option></select></label>'
+        echo '<label class="col-12 col-md-6">Source <select class="form-select pe-5 mt-2" name="source"><option>sysproduct</option><option>sysversion</option><option>mbproductname</option></select></label>'
+            . '<label class="col-12 col-md-6">Match <select class="form-select pe-5 mt-2" name="mode"><option>exact</option><option>prefix</option><option>suffix</option><option>contains</option></select></label>'
             . '<div class="col-12"><button type="submit" class="btn btn-primary">Add rule</button></div></form>';
     }
 }
