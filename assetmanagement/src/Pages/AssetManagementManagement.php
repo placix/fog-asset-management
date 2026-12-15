@@ -579,7 +579,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
         echo '<p class="form-text">Use the table search box with the selected search mode. Asset numbers keep leading zeros. '
             . 'Model Alias and Mapping status are computed and cannot be sorted.</p><p id="asset-lookup-message" role="status">'
             . self::e($data['notice']) . '</p>';
-        echo '<div class="table-responsive"><table id="asset-data-table" data-request="' . self::e(json_encode($wire))
+        echo '<table id="asset-data-table" data-request="' . self::e(json_encode($wire))
             . '" class="table table-striped table-hover align-middle"><caption class="visually-hidden">Host inventory and mapping status</caption><thead><tr>';
         foreach (array_combine(TableRequest::COLUMNS, ['Hostname','Asset Number','Internal Device Type','Model Alias','Manufacturer','Hardware Model','Serial Number','Mapping status','Actions']) as $key=>$label) {
             echo '<th scope="col" data-col="' . $key . '">' . $label . '</th>';
@@ -590,7 +590,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
             foreach (TableRequest::COLUMNS as $key) { echo '<td>' . $row[$key] . '</td>'; }
             echo '</tr>';
         }
-        echo '</tbody></table></div><noscript>JavaScript is required for native table pagination and searching.</noscript>';
+        echo '</tbody></table><noscript>JavaScript is required for native table pagination and searching.</noscript>';
         $this->endCard();
         if (!Authorization::can('fogassetmanagement.manage')) { return; }
         $this->card('Reconciliation');
@@ -671,7 +671,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
                 if ($pending['mode'] === 'restore') { echo '<div class="alert alert-warning" role="alert">Restore replaces the complete configuration and removes definitions absent from the backup.</div>'; }
                 if ($plan['error']) { echo '<div class="alert alert-danger" role="alert">Incompatible configuration: ' . self::e($plan['error']) . '</div>'; }
                 if ($plan['blocked']) { echo '<div class="alert alert-warning" role="alert">Import is blocked. Resolve validation errors or explicitly review conflicting definitions.</div>'; }
-                echo '<details class="mb-3"><summary>Review definition details</summary><div class="table-responsive"><table id="asset-import-table" class="table table-striped table-hover align-middle"><thead><tr><th scope="col">Status</th><th scope="col">Definition</th><th scope="col">Before / after</th></tr></thead><tbody>';
+                echo '<details class="mb-3"><summary>Review definition details</summary><table id="asset-import-table" class="table table-striped table-hover align-middle"><thead><tr><th scope="col">Status</th><th scope="col">Definition</th><th scope="col">Before / after</th></tr></thead><tbody>';
                 foreach ($plan['changes'] as $change) {
                     $entry = $change['after'] ?? $change['before'];
                     $name = $entry['code'] ?? $entry['id'] ?? $entry['pattern'] ?? '';
@@ -683,7 +683,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
                     } else { echo '<span class="text-muted">No change</span>'; }
                     echo '</td></tr>';
                 }
-                echo '</tbody></table></div></details>';
+                echo '</tbody></table></details>';
                 if (!$plan['blocked']) {
                     $this->form('confirmImport', $pending['revision']);
                     echo '<input type="hidden" name="importToken" value="' . self::e($pending['token']) . '">'
@@ -816,7 +816,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
             foreach ($types as $type) { echo '<option value="' . self::e($type['code']) . '"' . ($type['code'] === $draft['code'] ? ' selected' : '') . '>' . self::e($type['code'] . ' — ' . $type['alias']) . '</option>'; }
             echo '</select></label><span id="asset-model-selection" class="small" role="status">Selections persist across search and pages.</span></div>';
         }
-        echo '<div class="table-responsive"><table id="asset-model-table" class="table table-sm table-striped table-hover align-middle"><thead><tr>'
+        echo '<table id="asset-model-table" class="table table-sm table-striped table-hover align-middle"><thead><tr>'
             . ($manage ? '<th scope="col" data-model-select>Select</th>' : '') . '<th scope="col">Hardware Model</th><th scope="col">Manufacturer</th><th scope="col">Registered hosts</th><th scope="col">Internal Device Type</th><th scope="col">Model Alias</th><th scope="col">Assignment status</th><th scope="col">Matching rule</th>'
             . ($manage ? '<th scope="col" data-prefix-action>Prefix action</th>' : '') . '</tr></thead><tbody>';
         $aliases = array_column($catalog['types'],'alias','code');
@@ -836,7 +836,7 @@ class AssetManagementManagement extends \FOG\Base\FOGPage
                 . '" data-asset-prefix-manufacturer="' . self::e($model['manufacturer']) . '"' . ($pending ? ' disabled' : '') . '>Prepare prefix</button>' : '') . '</td>'; }
             echo '</tr>';
         }
-        echo '</tbody></table></div></div></section></div>';
+        echo '</tbody></table></div></section></div>';
         if ($manage) {
             echo '</form><details class="mb-2"><summary>Advanced: manufacturer aliases and alternate inventory fields</summary><div class="mt-2">';
             $this->renderCatalog($catalog,$revision);

@@ -50,7 +50,8 @@ foreach (['assets'=>'Assets','mappings'=>'Device Types & Models','transfer'=>'Im
     if ($view === 'assets') {
         verify($xpath->query('//details[summary[contains(.,"Edit tags")]]//form[.//input[@name="asset"]]')->length > 0,
             'manual tag forms are collapsed and name their host');
-        verify($xpath->query('//div[contains(@class,"table-responsive")]/table')->length > 0, 'wide asset table has a scroll container');
+        verify($xpath->query('//div[contains(@class,"card-body")]/table[@id="asset-data-table"]')->length === 1,
+            'asset grid is a direct child of the native card body');
     }
 }
 $cases = [

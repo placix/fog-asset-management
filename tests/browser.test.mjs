@@ -35,6 +35,23 @@ try{
 
  const modelGridReady='window.jQuery && $.fn.dataTable?.isDataTable("#asset-model-table") && $("#asset-model-table").DataTable().ready()';
  const assert=(value,label)=>{if(!value)throw Error(label);console.log('PASS',label);};
+ const assertFooterSpacing=async(selector,label)=>{
+   const layout=await evaluate(`(()=>{
+     const table=document.querySelector(${JSON.stringify(selector)});
+     const wrapper=table.closest('.dt-container');
+     const info=wrapper.querySelector('.dt-info');
+     const pager=wrapper.querySelector('.dt-paging');
+     const tableArea=wrapper.querySelector('.dt-scroll') || table;
+     return {
+       gap:info.getBoundingClientRect().top-tableArea.getBoundingClientRect().bottom,
+       expected:0.75*parseFloat(getComputedStyle(document.documentElement).fontSize),
+       pagerRight:pager.getBoundingClientRect().right,
+       wrapperRight:wrapper.getBoundingClientRect().right
+     };
+   })()`);
+   assert(Math.abs(layout.gap-layout.expected)<1 &&
+       layout.pagerRight<=layout.wrapperRight+1,'native footer spacing and visible pager '+label+' '+JSON.stringify(layout));
+ };
  assert(await evaluate('fetch(location.href).then(r=>r.headers.get("Content-Security-Policy")).then(c=>c.includes("script-src \'self\';"))'), 'fixture enforces script CSP without inline or eval exceptions');
  await evaluate('window.fixtureNavigationMarker=true;document.querySelector("#fixture-nav-mappings").click()');
  await wait(modelGridReady,'native AJAX mappings');
@@ -178,12 +195,18 @@ try{
  const exported=await evaluate('fetch("?node=fogassetmanagement&sub=list&view=transfer&download=configuration").then(async r=>({attachment:r.headers.get("Content-Disposition"),body:await r.json()}))');
  assert(exported.attachment.includes('attachment')&&exported.body.types.some(t=>t.code==='BROWSER'),'native JSON attachment response and saved mappings export');
  assert(exported.body.version===2 && exported.body.types.some(t=>t.code==='BROWSER'&&t.expectedRamGiB===16&&t.expectedDiskGB===512),'exported format 2 includes numeric expected capacities');
- const incoming=exported.body;incoming.types.push({code:'BROWSER_IMPORT',alias:'Browser imported type',description:'',expectedRamGiB:null,expectedDiskGB:null});const upload=path.join(work,'configuration.json');fs.writeFileSync(upload,JSON.stringify(incoming));
+ const incoming=exported.body;
+ incoming.types.push({code:'BROWSER_IMPORT',alias:'Browser imported type',description:'',expectedRamGiB:null,expectedDiskGB:null});
+ for(let i=1;i<=10;i++) incoming.types.push({code:'FIXTURE-IMPORT-'+i,alias:'Fixture import '+i,description:'',expectedRamGiB:null,expectedDiskGB:null});
+ const upload=path.join(work,'configuration.json');fs.writeFileSync(upload,JSON.stringify(incoming));
  await send('Page.navigate',{url:origin+'/?node=fogassetmanagement&sub=list&view=transfer'});
  await wait('document.querySelector("input[type=file]")','import view');
  const dom=await send('DOM.getDocument');const input=await send('DOM.querySelector',{nodeId:dom.root.nodeId,selector:'input[type=file]'});await send('DOM.setFileInputFiles',{nodeId:input.nodeId,files:[upload]});
  await evaluate('document.querySelector("input[type=file]").form.querySelector("button[type=submit]").click()');
  await wait('document.body.innerText.includes("Import preview prepared")','multipart preview POST');
+ await evaluate('document.querySelector("#asset-import-table").closest("details").open=true');
+ await wait('jQuery.fn.dataTable.isDataTable("#asset-import-table") && jQuery("#asset-import-table").DataTable().ready()','import preview grid');
+ await assertFooterSpacing('#asset-import-table','import preview');
  await evaluate('var c=document.querySelector("input[name=confirmConfiguration]");c.click();c.form.querySelector("button[type=submit]").click()');
  await wait('document.body.innerText.includes("Configuration imported atomically")','import commit POST');
  assert(await evaluate('fetch("?node=fogassetmanagement&sub=list&download=configuration").then(r=>r.json()).then(c=>c.types.some(t=>t.code==="BROWSER_IMPORT"))'),'real multipart preview and confirmed JSON merge persist');
@@ -313,6 +336,7 @@ try{
    }
    await delay(200);const metrics=await evaluate('({width:innerWidth,scroll:document.documentElement.scrollWidth})');
    assert(metrics.scroll<=width,'no page overflow '+view+' '+width);
+   if(view!=='transfer') await assertFooterSpacing(view==='assets'?'#asset-data-table':'#asset-model-table',view+' '+width);
    if(view==='assets') assert(await evaluate('[...document.querySelectorAll("#asset-data-table td .badge")].every(b=>{const cell=b.closest("td").getBoundingClientRect(),badge=b.getBoundingClientRect();return cell.width===0||badge.right<=cell.right+1;})'),'mapping status stays inside its native table cell '+width);
    fs.writeFileSync(path.join(screenshots,view+'-'+width+'.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  }

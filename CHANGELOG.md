@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.11
+
+- Restore native spacing above the entry count and paging controls in Asset Management tables.
+- Keep the detected-model toolbar and footer visible while its columns scroll horizontally on narrow screens.
+
 ## 0.4.10
 
 - Extend the FOG compatibility bound to 1.7.2 and retain 1.7.1. Use the corresponding official FOS release.

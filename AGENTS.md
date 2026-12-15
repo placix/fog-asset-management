@@ -5,3 +5,5 @@ This repository is the authoritative source for generic plugin development, incl
 Use synthetic fixtures and public device identifiers. Review the complete candidate and commit metadata before each commit. Run the confidentiality check described in CONTRIBUTING.md before committing or packaging. Keep local deny lists, logs, qualification records and credentials outside tracked content.
 
 Prepare communication locally. Do not autonomously create or edit GitHub comments or open issues, pull requests or discussions. A request to change code or prepare a release does not authorize public communication. Remote pushes and public releases require explicit authorization for that action.
+
+Reuse the native FOG UI components, layout and bundled framework. Prefer native utilities and public table options. Add plugin styles only for gaps the native UI cannot cover. Avoid parallel controls and dependencies on undocumented FOG markup. Verify layout on both supported FOG releases in light and dark modes and at narrow and wide viewport widths. Keep browser regression tests for known layout failures.

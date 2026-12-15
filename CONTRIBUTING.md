@@ -6,12 +6,12 @@ Use PHP with PDO SQLite, DOM, Phar, zlib, mbstring and gettext, Python 3.12 or l
 git clone https://github.com/FOGProject/fogproject.git .fog-reference
 git -C .fog-reference checkout --detach c7eb48301daaa9f69d4614d06c643a12f0590fd2
 python scripts/package.py
-python scripts/test.py --fog-web .fog-reference/packages/web --package dist/assetmanagement-0.4.10-fog171-172.tar.gz
+python scripts/test.py --fog-web .fog-reference/packages/web --package dist/assetmanagement-0.4.11-fog171-172.tar.gz
 ~~~
 
 Omit `--fog-web` to run the local fixtures alone. For a Chromium-based UI smoke test run `node tests/browser.test.mjs /absolute/path/to/php .fog-reference/packages/web /absolute/path/to/chrome`. This starts a loopback PHP fixture and uses a separate browser profile with synthetic inventory. Screenshot paths are printed by the test. On Windows ensure PHP can load `pdo_sqlite` from its extension directory and set `PHPRC` if needed.
 
-For native database coverage, run `tests/run.php`, `tests/lifecycle.php` and `tests/configuration-concurrency.php` with `ASSET_TEST_DSN`, `ASSET_TEST_USER` and `ASSET_TEST_PASSWORD` targeting a separate empty `asset_test_*` database for each script. Use an isolated disposable MariaDB instance. The combined concurrency test also runs the reconciliation concurrency fixture. The executed matrix and the remaining acceptance checks are in the [qualification report](docs/QUALIFICATION-0.4.10.md).
+For native database coverage, run `tests/run.php`, `tests/lifecycle.php` and `tests/configuration-concurrency.php` with `ASSET_TEST_DSN`, `ASSET_TEST_USER` and `ASSET_TEST_PASSWORD` targeting a separate empty `asset_test_*` database for each script. Use an isolated disposable MariaDB instance. The combined concurrency test also runs the reconciliation concurrency fixture.
 
 ## Version and release process
 

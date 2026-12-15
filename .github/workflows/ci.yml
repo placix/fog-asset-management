@@ -55,7 +55,10 @@ jobs:
               cmp dist/*.tar.gz .local/rebuild/*.tar.gz
             '
       - name: Run local and native FOG source fixtures
-        run: python scripts/test.py --fog-web .fog-reference/packages/web --fog-version ${{ matrix.fog }} --package dist/assetmanagement-0.4.10-fog171-172.tar.gz
+        run: python scripts/test.py --fog-web .fog-reference/packages/web --fog-version ${{ matrix.fog }} --package dist/assetmanagement-0.4.11-fog171-172.tar.gz
+      - name: Run browser layout regression
+        if: matrix.php == '8.4'
+        run: node tests/browser.test.mjs "$(command -v php)" .fog-reference/packages/web "$(command -v google-chrome)"
       - uses: actions/upload-artifact@v4
         if: matrix.php == '8.4' && matrix.fog == '1.7.2'
         with:

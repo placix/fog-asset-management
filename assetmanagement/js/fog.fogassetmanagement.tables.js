@@ -69,8 +69,9 @@
             form.find('[name=reviewModels]').prop('required',required);
         }
         var modelOptions = {serverSide: false, scroller: false, select: false, order: [], buttons: buttons,
-            // Keep checkbox nodes in the original table; Responsive HTML clones cannot own form state.
-            responsive: false, colReorder: false,
+            // Scroll the table itself so the native toolbar and footer stay in view.
+            // Responsive details cannot own the original checkbox form state.
+            responsive: false, scrollX: true, colReorder: false,
             columns: models.find('thead th').map(function (index) { return {data: index, name: 'model' + index}; }).get()};
         if (models.find('[data-model-select]').length) { modelOptions.columnDefs = [{targets: 0, orderable: false, searchable: false}]; }
         if (models.find('[data-prefix-action]').length) {

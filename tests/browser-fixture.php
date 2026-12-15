@@ -114,7 +114,7 @@ namespace {
     $page = new \FOG\Plugins\AssetManagement\Pages\AssetManagementManagement();
     ob_start(); $page->index(); $html = ob_get_clean();
     $styles = array_map(static function ($name) { return '/reference/css/' . $name; },
-        ['bootstrap5.min.css','adminlte4.min.css','datatables.min.css','fog-default-ui.min.css']);
+        ['bootstrap5.min.css','datatables.min.css','adminlte4.min.css','fog-default-ui.min.css']);
     $scripts = ['/plugin/fog.fogassetmanagement.list.js','/plugin/fog.fogassetmanagement.tables.js'];
     if (isset($_GET['contentOnly'])) {
         header('X-FOG-PageTitle: Asset%20Management%20fixture');
@@ -126,7 +126,7 @@ namespace {
     }
     echo '<!doctype html><html lang="en" data-bs-theme="' . (($_GET['theme'] ?? '') === 'dark' ? 'dark' : 'light') . '"><head>'
         . '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
-    foreach (['bootstrap5.min.css','adminlte4.min.css','datatables.min.css','fog-default-ui.min.css'] as $css) {
+    foreach (['bootstrap5.min.css','datatables.min.css','adminlte4.min.css','fog-default-ui.min.css'] as $css) {
         echo '<link rel="stylesheet" href="/reference/css/' . $css . '">';
     }
     echo '</head><body><nav aria-label="Synthetic AJAX navigation">';
