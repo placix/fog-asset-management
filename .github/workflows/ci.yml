@@ -82,3 +82,9 @@ jobs:
           name: fog-asset-management-package
           path: dist/
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: matrix.php != '8.4' || matrix.fog != '1.7.2'
+        with:
+          name: fog-asset-management-package-fog${{ matrix.fog }}-php${{ matrix.php }}
+          path: dist/
+          if-no-files-found: error
