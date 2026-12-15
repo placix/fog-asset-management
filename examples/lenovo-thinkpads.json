@@ -1,0 +1,59 @@
+{
+  "format": "fogassetmanagement-configuration",
+  "version": 2,
+  "types": [
+    {
+      "code": "T580",
+      "alias": "Lenovo ThinkPad T580",
+      "description": "Notebook",
+      "expectedRamGiB": null,
+      "expectedDiskGB": null
+    },
+    {
+      "code": "T590",
+      "alias": "Lenovo ThinkPad T590",
+      "description": "Notebook",
+      "expectedRamGiB": null,
+      "expectedDiskGB": null
+    }
+  ],
+  "manufacturers": [
+    {
+      "id": "lenovo",
+      "names": [
+        "LENOVO",
+        "Lenovo Group Limited"
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "manufacturer": "lenovo",
+      "source": "sysproduct",
+      "mode": "prefix",
+      "pattern": "20L9",
+      "type": "T580"
+    },
+    {
+      "manufacturer": "lenovo",
+      "source": "sysproduct",
+      "mode": "prefix",
+      "pattern": "20LA",
+      "type": "T580"
+    },
+    {
+      "manufacturer": "lenovo",
+      "source": "sysproduct",
+      "mode": "prefix",
+      "pattern": "20N4",
+      "type": "T590"
+    },
+    {
+      "manufacturer": "lenovo",
+      "source": "sysproduct",
+      "mode": "prefix",
+      "pattern": "20N5",
+      "type": "T590"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+name: Test and package
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.2', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: FOGProject/fogproject
+          ref: c7eb48301daaa9f69d4614d06c643a12f0590fd2
+          path: .fog-reference
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          extensions: pdo_sqlite, gettext, mbstring, sockets, openssl, dom
+      - name: Build and verify reproducibility
+        run: |
+          python scripts/package.py
+          python scripts/package.py --output .local/rebuild
+          cmp dist/*.tar.gz .local/rebuild/*.tar.gz
+      - name: Run local and native FOG source fixtures
+        run: python scripts/test.py --fog-web .fog-reference/packages/web --package dist/assetmanagement-0.4.9-fog171.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.4'
+        with:
+          name: fog-asset-management-package
+          path: dist/

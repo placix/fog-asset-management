@@ -1,0 +1,6 @@
+parameters:
+    level: 3
+    paths:
+        - assetmanagement/src
+    scanFiles:
+        - tests/fog.stub.php

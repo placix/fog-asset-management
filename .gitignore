@@ -1,0 +1,6 @@
+/dist/
+/.fog-reference/
+/.fog-reference.tar.gz
+/.local/
+__pycache__/
+*.pyc

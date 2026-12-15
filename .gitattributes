@@ -1,0 +1,4 @@
+* text=auto eol=lf
+assetmanagement/** -text
+/LICENSE -text
+*.png binary

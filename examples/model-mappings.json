@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "manufacturers": [
+    {
+      "id": "northstar",
+      "names": [
+        "Northstar Devices",
+        "Northstar Devices Ltd"
+      ]
+    },
+    {
+      "id": "bluepeak",
+      "names": [
+        "Bluepeak Computing",
+        "Bluepeak Computing Inc."
+      ]
+    }
+  ],
+  "types": [
+    {
+      "code": "T11",
+      "alias": "Workstation Series A"
+    },
+    {
+      "code": "T12",
+      "alias": "Compact Desktop B"
+    },
+    {
+      "code": "T22",
+      "alias": "Portable C"
+    }
+  ],
+  "rules": [
+    {
+      "manufacturer": "northstar",
+      "source": "sysproduct",
+      "mode": "exact",
+      "pattern": "A100",
+      "type": "T11"
+    },
+    {
+      "manufacturer": "northstar",
+      "source": "sysproduct",
+      "mode": "prefix",
+      "pattern": "A100-",
+      "type": "T11"
+    },
+    {
+      "manufacturer": "northstar",
+      "source": "sysproduct",
+      "mode": "prefix",
+      "pattern": "A110-",
+      "type": "T11"
+    },
+    {
+      "manufacturer": "northstar",
+      "source": "sysversion",
+      "mode": "exact",
+      "pattern": "WORKSTATION A",
+      "type": "T11"
+    },
+    {
+      "manufacturer": "northstar",
+      "source": "sysproduct",
+      "mode": "exact",
+      "pattern": "B200",
+      "type": "T12"
+    },
+    {
+      "manufacturer": "bluepeak",
+      "source": "sysproduct",
+      "mode": "exact",
+      "pattern": "C300",
+      "type": "T22"
+    }
+  ]
+}
